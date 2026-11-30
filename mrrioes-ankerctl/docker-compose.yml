@@ -4,7 +4,7 @@ services:
       APP_HOST: server
       APP_PORT: '4470'
       PROXY_AUTH_ADD: 'true'
-    container_name: staerknet-ankerctl_app_proxy_1
+    container_name: mrrioes-ankerctl_app_proxy_1
   prepare:
     image: ghcr.io/fabianringel/ankerctl-ng:latest@sha256:42ae8dcaf21860b20442c1cd337478e2c35c04212223a056f4ae1df493360625
     user: "0:0"
@@ -41,7 +41,7 @@ services:
     networks: [isolated]
     cap_drop: [NET_ADMIN, NET_RAW]
     security_opt: ['no-new-privileges:true']
-    container_name: staerknet-ankerctl_server_1
+    container_name: mrrioes-ankerctl_server_1
 networks:
   isolated:
     internal: false

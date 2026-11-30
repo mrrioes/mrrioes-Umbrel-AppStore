@@ -1,6 +1,7 @@
 .env
 *.env
-!staerknet-ankerctl/defaults.env
+!mrrioes-ankerctl/defaults.env
+!mrrioes-tessera/defaults.env
 *.db
 *.db-*
 **/bridge.json

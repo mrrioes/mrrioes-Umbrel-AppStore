@@ -1,6 +1,6 @@
 # Ankerctl NG
 
-Die dauerhafte App-ID lautet `staerknet-ankerctl`. Umbrel ordnet App-Daten der ID zu; die bereits installierte Variante mit der früheren ID `staerknet-ankerctl-test` wird deshalb nicht automatisch übernommen. Vor dem Wechsel die vorhandenen Daten sichern und gezielt in das neue App-Datenverzeichnis übernehmen. Die alte Installation bis zur Abnahme als Rückweg behalten. Der sichtbare Name ist **Ankerctl NG**. Umbrels authentifizierter Gateway nutzt Port 18470; der Backend-Port 4470 wird nicht am Host veröffentlicht.
+Die dauerhafte App-ID lautet `mrrioes-ankerctl`. Umbrel ordnet App-Daten der ID zu; Installationen mit abweichenden App-IDs werden deshalb nicht automatisch übernommen. Vor dem Wechsel die vorhandenen Daten sichern und gezielt in das neue App-Datenverzeichnis übernehmen. Die alte Installation bis zur Abnahme als Rückweg behalten. Der sichtbare Name ist **Ankerctl NG**. Umbrels authentifizierter Gateway nutzt Port 18470; der Backend-Port 4470 wird nicht am Host veröffentlicht.
 
 ## Voraussetzungen auf dem Host
 
