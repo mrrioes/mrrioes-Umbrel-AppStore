@@ -1,4 +1,4 @@
-# mrrioes App Store
+# mrrioes Umbrel AppStore
 
 Eigene App-Pakete für umbrelOS. Es werden keine Zugangsdaten, produktiven Konfigurationsdateien, App-Daten oder lokalen Docker-Archive eingecheckt.
 
