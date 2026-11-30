@@ -3,8 +3,8 @@
     "docker-compose"
   ],
   "includePaths": [
-    "staerknet-ankerctl/docker-compose.yml",
-    "staerknet-tessera/docker-compose.yml"
+    "mrrioes-ankerctl/docker-compose.yml",
+    "mrrioes-tessera/docker-compose.yml"
   ],
   "automerge": false,
   "packageRules": [
