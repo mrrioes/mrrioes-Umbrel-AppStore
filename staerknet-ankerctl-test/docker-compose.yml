@@ -1,0 +1,31 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: server
+      APP_PORT: '4470'
+      PROXY_AUTH_ADD: 'true'
+    container_name: staerknet-ankerctl-test_app_proxy_1
+  server:
+    image: ghcr.io/fabianringel/ankerctl-ng:latest@sha256:42ae8dcaf21860b20442c1cd337478e2c35c04212223a056f4ae1df493360625
+    env_file:
+      - ${APP_DATA_ROOT}/app.env
+    environment:
+      ANKERCTL_ALLOW_INSECURE: 'false'
+      ANKERCTL_DEV_MODE: 'false'
+      ANKERCTL_TRUST_PROXY: 'true'
+      ANKERCTL_LOG_DIR: /logs
+      APPRISE_ENABLED: 'false'
+      HA_MQTT_ENABLED: 'false'
+      TIMELAPSE_ENABLED: 'false'
+    volumes:
+      - {type: bind, source: '${APP_DATA_ROOT}/config', target: /home/ankerctl/.ankerctl-ng, bind: {create_host_path: false}}
+      - {type: bind, source: '${APP_DATA_ROOT}/captures', target: /captures, bind: {create_host_path: false}}
+      - {type: bind, source: '${APP_DATA_ROOT}/logs', target: /logs, bind: {create_host_path: false}}
+    networks: [isolated]
+    cap_drop: [NET_ADMIN, NET_RAW]
+    security_opt: ['no-new-privileges:true']
+    container_name: staerknet-ankerctl-test_server_1
+networks:
+  isolated:
+    internal: false
+    enable_ipv6: false

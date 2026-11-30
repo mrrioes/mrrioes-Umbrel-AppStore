@@ -1,7 +1,14 @@
 # Umbrel Private App Store
 
-Private Paketdefinitionen für eigene Apps auf umbrelOS.
+Private App-Pakete für umbrelOS. Es werden keine Zugangsdaten, produktiven Konfigurationsdateien, App-Daten oder lokalen Docker-Archive eingecheckt.
 
-In dieses Repository gehören nur App-Pakete, Versionsinformationen und Icons. Zugangsdaten, Tokens, Laufzeitkonfigurationen und App-Daten bleiben außerhalb des Repositorys.
+## Pakete
 
-Der Store ist noch nicht in umbrelOS eingebunden.
+- **Ankerctl NG**: [Paket und Einbauhinweise](./staerknet-ankerctl-test/README.md). Das Paket ist vorbereitet, aber noch nicht an ein Umbrel angebunden.
+- **Kamera-Bridge**: optionaler lokaler Begleitcontainer. Die Compose-Ergänzung gehört zum Ankerctl-Paket; das Image und die Konfiguration werden separat auf dem Host bereitgestellt.
+
+## Updates
+
+Die Basis referenziert das Original-Image als `ghcr.io/fabianringel/ankerctl-ng:latest@sha256:…`. Der Digest legt den freigegebenen Stand fest; der Tag ist die Quelle für die Suche nach neueren Builds. Die Renovate-Konfiguration ist vorbereitet, aber ohne laufenden Renovate-Dienst noch nicht aktiv. Wenn aktiviert, schlägt Renovate Digest-Änderungen als PR vor, ohne sie zu mergen. Für einen nativen Umbrel-Hinweis die Änderung prüfen, die Paketversion in `umbrel-app.yml` erhöhen, Release Notes ergänzen und den geprüften Stand freigeben. Weder das Repo noch Renovate installieren etwas auf Umbrel.
+
+Vor dem ersten Setup: privaten Store-Zugriff, Wiedererkennung der App-ID, Kamera-Ergänzung sowie das Update-Verhalten mit einer Wegwerf-App testen. Kein Produktions-Update während eines Drucks oder parallel zu einer zweiten aktiven Instanz.

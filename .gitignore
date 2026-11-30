@@ -1,0 +1,11 @@
+.env
+*.env
+*.db
+*.db-*
+**/bridge.json
+**/config/default.json
+**/captures/
+**/logs/
+**/camera-bridge/status/
+*.tar
+*.tar.gz

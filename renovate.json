@@ -1,0 +1,23 @@
+{
+  "enabledManagers": [
+    "docker-compose"
+  ],
+  "includePaths": [
+    "staerknet-ankerctl-test/docker-compose.yml"
+  ],
+  "automerge": false,
+  "packageRules": [
+    {
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/fabianringel/ankerctl-ng"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "automerge": false
+    }
+  ]
+}
