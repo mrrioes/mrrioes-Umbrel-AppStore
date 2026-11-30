@@ -4,6 +4,8 @@ Eigene App-Pakete für umbrelOS. Es werden keine Zugangsdaten, produktiven Konfi
 
 ## Pakete
 
+- **Tessera**: [Umbrel-Paket und Home-Assistant-Anbindung](./staerknet-tessera/README.md). Verwendet das unveränderte Original-Image von MaxGramser.
+
 - **Ankerctl NG**: [Paket und Einbauhinweise](./staerknet-ankerctl/README.md). Das Paket ist vorbereitet, aber noch nicht an ein Umbrel angebunden.
 - **Kamera-Bridge**: optionaler lokaler Begleitcontainer. Die Compose-Ergänzung gehört zum Ankerctl-Paket; das Image und die Konfiguration werden separat auf dem Host bereitgestellt.
 

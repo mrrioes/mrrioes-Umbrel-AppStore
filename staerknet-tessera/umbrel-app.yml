@@ -1,0 +1,21 @@
+manifestVersion: '1.1'
+id: staerknet-tessera
+category: automation
+name: Tessera
+version: '0.1.0'
+tagline: Display-Editor für Home Assistant
+description: Tessera Screen Manager für Home Assistant.
+developer: MaxGramser
+website: https://github.com/MaxGramser/homeassistant_espscreen
+repo: https://github.com/MaxGramser/homeassistant_espscreen
+support: https://github.com/MaxGramser/homeassistant_espscreen/issues
+port: 18499
+path: ''
+dependencies: []
+gallery: []
+releaseNotes: Erste Paketfassung.
+defaultUsername: ''
+defaultPassword: ''
+storage:
+  dataRoot: data
+icon: https://raw.githubusercontent.com/MaxGramser/homeassistant_espscreen/b9c6a491e8ef4b2c1cfc3a4e9fa301d614af7095/screen_manager/icon.png
