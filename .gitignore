@@ -1,5 +1,6 @@
 .env
 *.env
+!staerknet-ankerctl/defaults.env
 *.db
 *.db-*
 **/bridge.json

@@ -4,7 +4,7 @@ Die dauerhafte App-ID lautet `staerknet-ankerctl`. Umbrel ordnet App-Daten der I
 
 ## Voraussetzungen auf dem Host
 
-Unter dem von Umbrel gesetzten `APP_DATA_ROOT` müssen die private Datei `app.env` sowie die Verzeichnisse `config/`, `captures/` und `logs/` schon bereitstehen. Die vorhandene Ankerctl-Konfiguration und Datenbank bleiben unter `config/`. Erst nach Sicherung und Prüfung des Datenpfads installieren oder übernehmen.
+Eine leere Erstinstallation benötigt keine private `app.env`. Umbrel liefert über `APP_PASSWORD` auf dem Host einen individuellen API-Schlüssel. Erst bei der Migration die private Datei `app.env` unter `APP_DATA_ROOT` bereitstellen; sie überschreibt den Standard. Die vorhandene Ankerctl-Konfiguration und Datenbank bleiben unter `config/`. Umbrel legt bei der Erstinstallation die drei Mount-Verzeichnisse `config/`, `captures/` und `logs/` an. Bei der Übernahme die vorhandenen Daten zuerst sichern und den Zielpfad prüfen.
 
 Zusätzlich für die Kamera:
 - `camera-bridge/config/bridge.json` privat bereitstellen; Snapshot-Ziel über Loopback auf Port 4470. Der API-Schlüssel der Bridge muss mit Ankerctl übereinstimmen.
