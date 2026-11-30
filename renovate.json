@@ -3,7 +3,8 @@
     "docker-compose"
   ],
   "includePaths": [
-    "staerknet-ankerctl/docker-compose.yml"
+    "staerknet-ankerctl/docker-compose.yml",
+    "staerknet-tessera/docker-compose.yml"
   ],
   "automerge": false,
   "packageRules": [
@@ -16,6 +17,15 @@
       ],
       "matchUpdateTypes": [
         "digest"
+      ],
+      "automerge": false
+    },
+    {
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/maxgramser/homeassistant_espscreen"
       ],
       "automerge": false
     }
