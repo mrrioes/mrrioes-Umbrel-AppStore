@@ -1,5 +1,5 @@
 manifestVersion: '1.1'
-id: staerknet-ankerctl-test
+id: staerknet-ankerctl
 name: Ankerctl NG
 tagline: Lokales Dashboard für AnkerMake-Drucker
 icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRSirOWo3ZFaip7OcyCgoZUkkXT9RN1MSuWug&s'

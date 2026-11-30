@@ -3,7 +3,7 @@
     "docker-compose"
   ],
   "includePaths": [
-    "staerknet-ankerctl-test/docker-compose.yml"
+    "staerknet-ankerctl/docker-compose.yml"
   ],
   "automerge": false,
   "packageRules": [

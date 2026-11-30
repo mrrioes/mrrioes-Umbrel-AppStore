@@ -14,4 +14,4 @@ services:
     volumes:
       - {type: bind, source: '${APP_DATA_ROOT}/camera-bridge/config', target: /run/secrets, read_only: true, bind: {create_host_path: false}}
       - {type: bind, source: '${APP_DATA_ROOT}/camera-bridge/status', target: /status, bind: {create_host_path: false}}
-    container_name: staerknet-ankerctl-test_camera-bridge_1
+    container_name: staerknet-ankerctl_camera-bridge_1

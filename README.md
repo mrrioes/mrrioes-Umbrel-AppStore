@@ -4,7 +4,7 @@ Private App-Pakete für umbrelOS. Es werden keine Zugangsdaten, produktiven Konf
 
 ## Pakete
 
-- **Ankerctl NG**: [Paket und Einbauhinweise](./staerknet-ankerctl-test/README.md). Das Paket ist vorbereitet, aber noch nicht an ein Umbrel angebunden.
+- **Ankerctl NG**: [Paket und Einbauhinweise](./staerknet-ankerctl/README.md). Das Paket ist vorbereitet, aber noch nicht an ein Umbrel angebunden.
 - **Kamera-Bridge**: optionaler lokaler Begleitcontainer. Die Compose-Ergänzung gehört zum Ankerctl-Paket; das Image und die Konfiguration werden separat auf dem Host bereitgestellt.
 
 ## Updates
