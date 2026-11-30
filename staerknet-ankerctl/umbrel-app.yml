@@ -4,14 +4,14 @@ name: Ankerctl NG
 tagline: Lokales Dashboard für AnkerMake-Drucker
 icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRSirOWo3ZFaip7OcyCgoZUkkXT9RN1MSuWug&s'
 category: utilities
-version: '0.1.2'
+version: '0.1.3'
 port: 18470
 description: "Ankerctl NG für AnkerMake M5 und M5C. Lokale Kamera-Bridge optional, separat bereitzustellen."
 developer: Fabian Ringel
 repo: https://github.com/fabianringel/ankerctl-ng
 dependencies: []
 gallery: []
-releaseNotes: "Der Pfad zur Standardschlüssel-Datei löst sich jetzt auch im Umbrel-App-Gateway korrekt auf. Die lokale app.env bleibt optional und hat Vorrang."
+releaseNotes: "Datenverzeichnisse werden vor dem Start für den unprivilegierten App-Prozess vorbereitet."
 path: ''
 defaultUsername: ''
 defaultPassword: ''
