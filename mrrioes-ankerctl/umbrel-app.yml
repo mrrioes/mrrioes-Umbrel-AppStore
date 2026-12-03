@@ -4,14 +4,14 @@ name: Ankerctl NG
 tagline: Lokales Dashboard für AnkerMake-Drucker
 icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRSirOWo3ZFaip7OcyCgoZUkkXT9RN1MSuWug&s'
 category: utilities
-version: '0.1.3'
+version: '0.1.4'
 port: 18470
 description: "Ankerctl NG für AnkerMake M5 und M5C. Lokale Kamera-Bridge optional, separat bereitzustellen."
 developer: Fabian Ringel
 repo: https://github.com/fabianringel/ankerctl-ng
 dependencies: []
 gallery: []
-releaseNotes: "Datenverzeichnisse werden vor dem Start für den unprivilegierten App-Prozess vorbereitet."
+releaseNotes: 'Ankerctl NG aus dem offiziellen Main-Build 041701d mit aktualisierter WebSocket-Authentifizierung und LAN-Erkennung.'
 path: ''
 defaultUsername: ''
 defaultPassword: ''

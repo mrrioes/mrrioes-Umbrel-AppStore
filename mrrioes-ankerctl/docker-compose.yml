@@ -6,7 +6,7 @@ services:
       PROXY_AUTH_ADD: 'true'
     container_name: mrrioes-ankerctl_app_proxy_1
   prepare:
-    image: ghcr.io/fabianringel/ankerctl-ng:latest@sha256:42ae8dcaf21860b20442c1cd337478e2c35c04212223a056f4ae1df493360625
+    image: ghcr.io/fabianringel/ankerctl-ng:latest@sha256:b33d6c729e799820f212f6362473f0778361fdab8d3365ad3e1e1c3a3308f39f
     user: "0:0"
     entrypoint: ["/bin/sh", "-c"]
     command: ["chown -R 1000:1000 /data/config /data/captures /data/logs"]
@@ -21,7 +21,7 @@ services:
     depends_on:
       prepare:
         condition: service_completed_successfully
-    image: ghcr.io/fabianringel/ankerctl-ng:latest@sha256:42ae8dcaf21860b20442c1cd337478e2c35c04212223a056f4ae1df493360625
+    image: ghcr.io/fabianringel/ankerctl-ng:latest@sha256:b33d6c729e799820f212f6362473f0778361fdab8d3365ad3e1e1c3a3308f39f
     env_file:
       - ${APP_DATA_DIR}/defaults.env
       - path: ${APP_DATA_ROOT}/app.env
