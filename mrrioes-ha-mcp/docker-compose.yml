@@ -6,7 +6,7 @@ services:
       PROXY_AUTH_ADD: "true"
       PROXY_AUTH_WHITELIST: "/private_*"
   server:
-    image: ghcr.io/homeassistant-ai/ha-mcp:9.3.0
+    image: ghcr.io/homeassistant-ai/ha-mcp:9.3.0@sha256:8da893a58da84be7c6e2a8057dfac4fc74821bc5bf17676b5223e439e914db2b
     init: true
     restart: unless-stopped
     entrypoint: ["/bin/sh", "/opt/umbrel-ha-mcp/start.sh"]

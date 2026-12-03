@@ -2,7 +2,7 @@ manifestVersion: '1.1'
 id: mrrioes-ha-mcp
 category: automation
 name: HA-MCP
-version: '0.1.1'
+version: '0.1.2'
 tagline: Home Assistant mit MCP-Clients verbinden
 description: >
   Standalone-Server für Home Assistant per Streamable HTTP. Verwendet das
@@ -16,7 +16,7 @@ port: 18586
 path: '/healthz'
 dependencies: []
 gallery: []
-releaseNotes: 'Einrichtung über Umbrel-App-Einstellungen; privater MCP-Pfad wird automatisch erzeugt.'
+releaseNotes: 'Fixiert das ursprüngliche HA-MCP-Image 9.3.0 per Digest.'
 defaultUsername: ''
 defaultPassword: ''
 storage:
