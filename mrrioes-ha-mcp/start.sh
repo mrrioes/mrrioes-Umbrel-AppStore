@@ -5,6 +5,26 @@ case "${HOMEASSISTANT_URL:-}" in
   http://?*|https://?*) ready=yes ;;
   *) ready=no ;;
 esac
+# Preserve explicitly configured paths from the previous package.
+if [ "$ready" = yes ] && [ -n "${HOMEASSISTANT_TOKEN:-}" ] && [ -z "${MCP_SECRET_PATH:-}" ]; then
+  MCP_SECRET_PATH=$(python - <<'PY'
+import os
+import secrets
+from pathlib import Path
+
+os.umask(0o077)
+p = Path.home() / ".ha-mcp" / "umbrel-mcp-path"
+try:
+    with p.open("x", encoding="ascii") as f:
+        f.write("/private_" + secrets.token_hex(32) + "\n")
+except FileExistsError:
+    pass
+print(p.read_text(encoding="ascii").strip())
+PY
+  )
+  export MCP_SECRET_PATH
+fi
+
 case "${MCP_SECRET_PATH:-}" in
   /private_*)
     suffix=${MCP_SECRET_PATH#/private_}
@@ -32,8 +52,9 @@ class SetupStatus(BaseHTTPRequestHandler):
             return
         body = (
             "HA-MCP ist noch nicht eingerichtet. "
-            "Hinterlege lokal app.env mit Home-Assistant-Adresse, Token und "
-            "einem zufälligen MCP-Pfad. Siehe README im mrrioes Umbrel AppStore."
+            "Trage HOMEASSISTANT_URL und HOMEASSISTANT_TOKEN unter "
+            "App-Einstellungen > Erweitert > Umgebungsvariablen ein und "
+            "wähle Anwenden und neu starten. Der private MCP-Pfad entsteht automatisch."
         ).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")

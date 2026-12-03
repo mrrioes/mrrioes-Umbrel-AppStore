@@ -15,6 +15,8 @@ services:
       MCP_PORT: "8086"
       MCP_HEALTHZ: "true"
       LOG_LEVEL: WARNING
+    # The upstream image already defaults both HOMEASSISTANT_* variables to empty.
+    # Umbrel's declared settings override them; keep the optional env file for 0.1.0 users.
     env_file:
       - path: ${APP_DATA_ROOT}/app.env
         required: false

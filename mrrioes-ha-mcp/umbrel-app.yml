@@ -2,7 +2,7 @@ manifestVersion: '1.1'
 id: mrrioes-ha-mcp
 category: automation
 name: HA-MCP
-version: '0.1.0'
+version: '0.1.1'
 tagline: Home Assistant mit MCP-Clients verbinden
 description: >
   Standalone-Server für Home Assistant per Streamable HTTP. Verwendet das
@@ -16,9 +16,18 @@ port: 18586
 path: '/healthz'
 dependencies: []
 gallery: []
-releaseNotes: 'Erstes Umbrel-Paket mit dem Upstream-Image 9.3.0 für Home Assistant 2026.11.'
+releaseNotes: 'Einrichtung über Umbrel-App-Einstellungen; privater MCP-Pfad wird automatisch erzeugt.'
 defaultUsername: ''
 defaultPassword: ''
 storage:
   dataRoot: data
 icon: https://raw.githubusercontent.com/homeassistant-ai/ha-mcp/v9.3.0/homeassistant-addon/icon.png
+environment:
+  - name: HOMEASSISTANT_URL
+    services: [server]
+    default: ''
+    note: Basisadresse von Home Assistant, zum Beispiel http://homeassistant.local:8123.
+  - name: HOMEASSISTANT_TOKEN
+    services: [server]
+    default: ''
+    note: Langlebiger Zugriffstoken aus dem Home-Assistant-Profil. Nur lokal eingeben.
