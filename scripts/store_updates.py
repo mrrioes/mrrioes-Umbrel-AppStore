@@ -110,7 +110,8 @@ def candidate(policy, current):
     digest, configs = inspect(f"{image}:{tag}")
     revision = provenance(configs, upstream)
     source = api(upstream, f"commits/{channel}{tag}")["sha"]
-    if revision != source:
+    reviewed = policy.get("reviewed_builds", {}).get(tag)
+    if revision != source and reviewed != {"revision": revision, "digest": digest}:
         raise ValueError("Image revision differs from official release tag")
     return f"{tag}@{digest}", tag
 
