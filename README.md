@@ -16,3 +16,29 @@ Eigene App-Pakete für umbrelOS. Es werden keine Zugangsdaten, produktiven Konfi
 Die Basis referenziert das Original-Image als `ghcr.io/fabianringel/ankerctl-ng:latest@sha256:…`. Der Digest legt den freigegebenen Stand fest; der Tag ist die Quelle für die Suche nach neueren Builds. Die Renovate-Konfiguration ist vorbereitet, aber ohne laufenden Renovate-Dienst noch nicht aktiv. Wenn aktiviert, schlägt Renovate Digest-Änderungen als PR vor, ohne sie zu mergen. Für einen nativen Umbrel-Hinweis die Änderung prüfen, die Paketversion in `umbrel-app.yml` erhöhen, Release Notes ergänzen und den geprüften Stand freigeben. Weder das Repo noch Renovate installieren etwas auf Umbrel.
 
 Vor dem ersten Setup: Store-Zugriff, Wiedererkennung der App-ID, Kamera-Ergänzung sowie das Update-Verhalten mit einer Wegwerf-App testen. Kein Produktions-Update während eines Drucks oder parallel zu einer zweiten aktiven Instanz.
+
+## Automatische Container-Updates
+
+GitHub Actions prüft montags um 06:23 UTC. Unter **Actions → Weekly Store updates**
+lässt sich die Prüfung manuell starten. Der manuelle Start ist standardmäßig
+ein Trockenlauf. Ein erfolgreicher Veröffentlichungslauf aktualisiert die Pins
+und erhöht die Umbrel-Paketversion. Umbrel kann das Paket danach als Update
+anzeigen. Die Installation erfolgt weiterhin in Umbrel.
+
+`scripts/store-updates.json` definiert je Paket das offizielle GitHub-Projekt,
+das Registry-Image, den Release-Kanal und die gemeinsam zu aktualisierenden
+Dienste. Neue App-Ordner ohne Richtlinie erzeugen eine Warnung. HA-MCP bleibt
+für Home Assistant 2026.11.3 bei maximal dem geprüften Release 9.3.0.
+HA-MCP 9.4.0 setzt Home Assistant 2026.12 voraus. Die Schranke wird nach einer
+erneuten Kompatibilitätsprüfung in der Richtlinie angepasst.
+
+Ankerctl verwendet den offiziellen Main-Build mit festem Digest und prüft
+Kaltstart und Upgrade mit synthetischen Daten in einem internen Docker-Netz.
+Für die optionale private Kamera-Bridge fehlt eine verifizierbare öffentliche
+Upstream-Registry samt Testdaten. Ihr lokaler Pin bleibt manueller Bestandteil
+des Kamera-Overrides. Renovate ist für diesen Store deaktiviert.
+
+Der Veröffentlichungsjob verwendet den GitHub-Bordtoken und einen regulären
+Fast-forward-Push. Verweigert eine Branch-Regel den Push, schlägt der Lauf
+sichtbar fehl. Der Smoke-Test prüft das Backend direkt. Der authentifizierte
+Umbrel-Gateway ist Teil der Prüfung auf einer separaten Umbrel-Instanz.

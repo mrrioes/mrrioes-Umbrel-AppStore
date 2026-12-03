@@ -1,0 +1,193 @@
+"""Resolve and validate updates for explicitly configured Store packages."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+from urllib.request import urlopen
+
+import yaml
+
+
+DIGEST = r"sha256:[0-9a-f]{64}"
+REVISION = r"[0-9a-f]{40}"
+VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
+PLATFORMS = {"linux/amd64", "linux/arm64"}
+PREFIX = "org.opencontainers.image."
+
+
+def run(*args, **kwargs):
+    return subprocess.check_output(args, text=True, **kwargs)
+
+
+def api(upstream, endpoint):
+    with urlopen(f"https://api.github.com/repos/{upstream}/{endpoint}", timeout=30) as response:
+        return json.load(response)
+
+
+def version(value):
+    if not re.fullmatch(VERSION, value):
+        raise ValueError(f"Unsupported version: {value!r}")
+    return tuple(map(int, value.split(".")))
+
+
+def release_tag(releases, channel, current, ceiling):
+    candidates = []
+    for release in releases:
+        tag = release["tag_name"]
+        if (release["draft"] or release["prerelease"]
+                or not re.fullmatch(re.escape(channel) + VERSION, tag)):
+            continue
+        candidate = tag.removeprefix(channel)
+        if ceiling and version(candidate) > version(ceiling):
+            print(f"::warning::Release {candidate} exceeds reviewed ceiling {ceiling}")
+        elif version(candidate) > version(current):
+            candidates.append(candidate)
+    return max(candidates, key=version, default=None)
+
+
+def provenance(configs, upstream):
+    if not PLATFORMS <= configs.keys():
+        raise ValueError("Required amd64/arm64 manifests missing")
+    revisions = set()
+    for platform in PLATFORMS:
+        labels = configs[platform]["config"]["Labels"]
+        if labels.get(PREFIX + "source", "").lower().rstrip("/") != (
+            "https://github.com/" + upstream.lower()
+        ):
+            raise ValueError(f"Unexpected OCI source on {platform}")
+        revision = labels.get(PREFIX + "revision", "")
+        if not re.fullmatch(REVISION, revision):
+            raise ValueError(f"Missing OCI revision on {platform}")
+        revisions.add(revision)
+    if len(revisions) != 1:
+        raise ValueError("Platform revisions disagree")
+    return revisions.pop()
+
+
+def inspect(ref):
+    output = run("docker", "buildx", "imagetools", "inspect", ref)
+    matches = re.findall(rf"^Digest:\s+({DIGEST})$", output, re.MULTILINE)
+    if len(matches) != 1:
+        raise ValueError("Could not resolve OCI image index")
+    digest = matches[0]
+    # Inspect metadata by digest so a moving tag cannot mix two builds.
+    pinned = ref.split("@", 1)[0] + "@" + digest
+    configs = json.loads(run("docker", "buildx", "imagetools", "inspect", pinned,
+                             "--format", "{{json .Image}}"))
+    return digest, configs
+
+
+def candidate(policy, current):
+    upstream, image, channel = (policy[key] for key in ("upstream", "image", "channel"))
+    tag, old_digest = current.split("@")
+    if channel == "rolling":
+        if tag != "latest":
+            raise ValueError("Unexpected rolling tag")
+        digest, configs = inspect(image + ":latest")
+        revision = provenance(configs, upstream)
+        if digest == old_digest:
+            return None
+        branch = api(upstream, "branches/main")["commit"]["sha"]
+        if revision != branch or any(
+            configs[p]["config"]["Labels"].get(PREFIX + "version") != "main"
+            for p in PLATFORMS
+        ):
+            raise ValueError("Rolling image is not the current upstream main build")
+        _, previous = inspect(f"{image}:{current}")
+        old_revision = provenance(previous, upstream)
+        comparison = api(upstream, f"compare/{old_revision}...{revision}")
+        if old_revision != revision and comparison["status"] != "ahead":
+            raise ValueError("Rolling build is not a forward update")
+        return f"latest@{digest}", f"Main {revision[:12]}"
+
+    tag = release_tag(api(upstream, "releases?per_page=100"), channel, tag,
+                      policy.get("max_release"))
+    if tag is None:
+        return None
+    digest, configs = inspect(f"{image}:{tag}")
+    revision = provenance(configs, upstream)
+    source = api(upstream, f"commits/{channel}{tag}")["sha"]
+    if revision != source:
+        raise ValueError("Image revision differs from official release tag")
+    return f"{tag}@{digest}", tag
+
+
+def update(package, policy):
+    compose_path = package / "docker-compose.yml"
+    manifest_path = package / "umbrel-app.yml"
+    compose_text = compose_path.read_text()
+    manifest_text = manifest_path.read_text()
+    compose = yaml.safe_load(compose_text)
+    manifest = yaml.safe_load(manifest_text)
+    if manifest["id"] != package.name:
+        raise ValueError("Unexpected package ID")
+    image = policy["image"]
+    services = compose["services"]
+    coupled = {name for name, service in services.items()
+               if service.get("image", "").startswith(image + ":")}
+    if coupled != set(policy["services"]):
+        raise ValueError("Unexpected coupled services")
+    pins = {services[name]["image"] for name in coupled}
+    if len(pins) != 1:
+        raise ValueError("Coupled images disagree")
+    old = pins.pop()
+    current = old.removeprefix(image + ":")
+    if not re.fullmatch(rf"(?:latest|{VERSION})@{DIGEST}", current):
+        raise ValueError("Current image is not pinned")
+    result = candidate(policy, current)
+    if result is None:
+        return
+    pin, label = result
+    updated = compose_text.replace(old, f"{image}:{pin}")
+    expected = yaml.safe_load(compose_text)
+    for name in coupled:
+        expected["services"][name]["image"] = f"{image}:{pin}"
+    if yaml.safe_load(updated) != expected:
+        raise ValueError("Unexpected Compose changes")
+
+    major, minor, patch = version(manifest["version"])
+    new_version = f"{major}.{minor}.{patch + 1}"
+    notes = f"Offizielles Container-Update: {label}."
+    new_manifest = re.sub(r"^version:.*$", f"version: '{new_version}'",
+                          manifest_text, flags=re.MULTILINE)
+    new_manifest = re.sub(r"^releaseNotes:.*$", f"releaseNotes: '{notes}'",
+                          new_manifest, flags=re.MULTILINE)
+    if yaml.safe_load(new_manifest) != dict(manifest, version=new_version, releaseNotes=notes):
+        raise ValueError("Unexpected Umbrel manifest changes")
+    compose_path.write_text(updated)
+    manifest_path.write_text(new_manifest)
+
+
+def validate(package):
+    with TemporaryDirectory() as tmp:
+        override = Path(tmp) / "proxy.yml"
+        override.write_text("services:\n  app_proxy:\n    image: app-proxy-config-only\n")
+        env = dict(os.environ, APP_DATA_DIR=str(package.resolve()), APP_DATA_ROOT=tmp,
+                   APP_PASSWORD="synthetic-test-password")
+        run("docker", "compose", "-f", str(package / "docker-compose.yml"),
+            "-f", str(override), "config", "--quiet", env=env)
+
+
+def main():
+    policies = json.loads(Path("scripts/store-updates.json").read_text())
+    packages = {p.parent for p in Path(".").glob("*/umbrel-app.yml")}
+    for package in sorted(packages):
+        if package.name not in policies:
+            print(f"::warning::No update policy for {package}")
+            continue
+        update(package, policies[package.name])
+        validate(package)
+    run("git", "diff", "--check")
+    diff = run("git", "diff", "--binary", "HEAD")
+    fingerprint = hashlib.sha256(diff.encode()).hexdigest() if diff else "none"
+    if os.getenv("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+            print(f"fingerprint={fingerprint}", file=output)
+    print(f"Update fingerprint: {fingerprint}")
+
+
+if __name__ == "__main__":
+    main()

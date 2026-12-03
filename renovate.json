@@ -1,34 +1,3 @@
 {
-  "enabledManagers": [
-    "docker-compose"
-  ],
-  "includePaths": [
-    "mrrioes-ankerctl/docker-compose.yml",
-    "mrrioes-tessera/docker-compose.yml",
-    "mrrioes-ha-mcp/docker-compose.yml"
-  ],
-  "automerge": false,
-  "packageRules": [
-    {
-      "matchDatasources": [
-        "docker"
-      ],
-      "matchPackageNames": [
-        "ghcr.io/fabianringel/ankerctl-ng"
-      ],
-      "matchUpdateTypes": [
-        "digest"
-      ],
-      "automerge": false
-    },
-    {
-      "matchDatasources": [
-        "docker"
-      ],
-      "matchPackageNames": [
-        "ghcr.io/maxgramser/homeassistant_espscreen"
-      ],
-      "automerge": false
-    }
-  ]
+  "enabled": false
 }

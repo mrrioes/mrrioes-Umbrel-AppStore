@@ -1,0 +1,21 @@
+{
+  "mrrioes-tessera": {
+    "upstream": "MaxGramser/homeassistant_espscreen",
+    "image": "ghcr.io/maxgramser/homeassistant_espscreen",
+    "channel": "screens-v",
+    "services": ["server", "relay"]
+  },
+  "mrrioes-ha-mcp": {
+    "upstream": "homeassistant-ai/ha-mcp",
+    "image": "ghcr.io/homeassistant-ai/ha-mcp",
+    "channel": "v",
+    "max_release": "9.3.0",
+    "services": ["server"]
+  },
+  "mrrioes-ankerctl": {
+    "upstream": "FabianRingel/ankerctl-ng",
+    "image": "ghcr.io/fabianringel/ankerctl-ng",
+    "channel": "rolling",
+    "services": ["prepare", "server"]
+  }
+}
