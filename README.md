@@ -19,7 +19,7 @@ Vor dem ersten Setup: Store-Zugriff, Wiedererkennung der App-ID, Kamera-Ergänzu
 
 ## Automatische Container-Updates
 
-GitHub Actions prüft montags um 06:23 UTC. Unter **Actions → Weekly Store updates**
+GitHub Actions prüft täglich um 06:23 UTC. Unter **Actions → Weekly Store updates**
 lässt sich die Prüfung manuell starten. Der manuelle Start ist standardmäßig
 ein Trockenlauf. Ein erfolgreicher Veröffentlichungslauf aktualisiert die Pins
 und erhöht die Umbrel-Paketversion. Umbrel kann das Paket danach als Update
