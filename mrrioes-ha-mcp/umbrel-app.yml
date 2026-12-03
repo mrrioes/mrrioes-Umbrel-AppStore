@@ -1,0 +1,24 @@
+manifestVersion: '1.1'
+id: mrrioes-ha-mcp
+category: automation
+name: HA-MCP
+version: '0.1.0'
+tagline: Home Assistant mit MCP-Clients verbinden
+description: >
+  Standalone-Server für Home Assistant per Streamable HTTP. Verwendet das
+  unveränderte Original-Image von homeassistant-ai. Benötigt eine bestehende
+  Home-Assistant-Instanz und eine lokale Konfiguration.
+developer: homeassistant-ai
+website: https://homeassistant-ai.github.io/ha-mcp/
+repo: https://github.com/homeassistant-ai/ha-mcp
+support: https://github.com/homeassistant-ai/ha-mcp/issues
+port: 18586
+path: '/healthz'
+dependencies: []
+gallery: []
+releaseNotes: 'Erstes Umbrel-Paket mit dem Upstream-Image 9.3.0 für Home Assistant 2026.11.'
+defaultUsername: ''
+defaultPassword: ''
+storage:
+  dataRoot: data
+icon: https://raw.githubusercontent.com/homeassistant-ai/ha-mcp/v9.3.0/homeassistant-addon/icon.png

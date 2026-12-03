@@ -4,7 +4,8 @@
   ],
   "includePaths": [
     "mrrioes-ankerctl/docker-compose.yml",
-    "mrrioes-tessera/docker-compose.yml"
+    "mrrioes-tessera/docker-compose.yml",
+    "mrrioes-ha-mcp/docker-compose.yml"
   ],
   "automerge": false,
   "packageRules": [

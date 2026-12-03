@@ -4,6 +4,8 @@ Eigene App-Pakete für umbrelOS. Es werden keine Zugangsdaten, produktiven Konfi
 
 ## Pakete
 
+- **HA-MCP**: [Umbrel-Paket und Einrichtung](./mrrioes-ha-mcp/README.md). Nutzt das Original-Image von homeassistant-ai.
+
 - **Tessera**: [Umbrel-Paket und Home-Assistant-Anbindung](./mrrioes-tessera/README.md). Verwendet das unveränderte Original-Image von MaxGramser.
 
 - **Ankerctl NG**: [Paket und Einbauhinweise](./mrrioes-ankerctl/README.md). 

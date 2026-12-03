@@ -1,0 +1,27 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: server
+      APP_PORT: "8086"
+      PROXY_AUTH_ADD: "true"
+      PROXY_AUTH_WHITELIST: "/private_*"
+  server:
+    image: ghcr.io/homeassistant-ai/ha-mcp:9.3.0
+    init: true
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/opt/umbrel-ha-mcp/start.sh"]
+    environment:
+      MCP_HOST: "0.0.0.0"
+      MCP_PORT: "8086"
+      MCP_HEALTHZ: "true"
+      LOG_LEVEL: WARNING
+    env_file:
+      - path: ${APP_DATA_ROOT}/app.env
+        required: false
+    volumes:
+      - state:/home/mcpuser/.ha-mcp
+      - ${APP_DATA_DIR}/start.sh:/opt/umbrel-ha-mcp/start.sh:ro
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  state:
