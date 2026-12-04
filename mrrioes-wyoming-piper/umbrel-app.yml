@@ -1,0 +1,20 @@
+manifestVersion: '1.1'
+id: mrrioes-wyoming-piper
+category: automation
+name: Wyoming Piper
+version: '0.1.0'
+tagline: Sprachausgabe für Home Assistant
+description: Hintergrunddienst für Home Assistant über Wyoming TCP auf Port 10200. Einrichtung in Home Assistant.
+developer: Open Home Foundation
+website: https://github.com/OHF-Voice/wyoming-piper
+repo: https://github.com/OHF-Voice/wyoming-piper
+support: https://github.com/OHF-Voice/wyoming-piper/issues
+port: 10200
+dependencies: []
+gallery: []
+releaseNotes: Offizielles Wyoming-Image 2.5.4 mit deutschem Standard.
+defaultUsername: ''
+defaultPassword: ''
+storage:
+  dataRoot: data
+icon: https://raw.githubusercontent.com/mrrioes/mrrioes-Umbrel-AppStore/main/mrrioes-wyoming-piper/icon.png

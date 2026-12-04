@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from store_updates import PREFIX, provenance, release_tag, update, version
+from store_updates import PREFIX, buildkit_revision, provenance, release_tag, update, version
 
 
 def release(tag, *, draft=False, prerelease=False):
@@ -41,6 +41,22 @@ class PolicyTests(unittest.TestCase):
                 configs["linux/arm64"] = other
             with self.assertRaises(ValueError):
                 provenance(configs, "owner/project")
+
+    def test_buildkit_uses_both_platforms_and_validates_source(self):
+        platforms = {"linux/amd64": {}, "linux/arm64": {}}
+        args = {"vcs:source": "https://github.com/OHF-Voice/wyoming-piper",
+                "vcs:revision": "a" * 40}
+        request = {"root": {"request": {"args": args}}}
+        definition = {"externalParameters": {"request": request}}
+        entry = {"SLSA": {"buildDefinition": definition}}
+        attestations = dict.fromkeys(platforms, entry)
+        self.assertEqual(buildkit_revision(platforms, attestations,
+                                          "OHF-Voice/wyoming-piper"), "a" * 40)
+        with self.assertRaises(ValueError):
+            buildkit_revision(platforms, attestations, "other/wyoming-piper")
+        del attestations["linux/arm64"]
+        with self.assertRaises(ValueError):
+            buildkit_revision(platforms, attestations, "OHF-Voice/wyoming-piper")
 
     def test_update_coupled_services_and_reject_disagreement(self):
         image = "ghcr.io/owner/app"

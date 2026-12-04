@@ -67,6 +67,20 @@ def provenance(configs, upstream):
     return revisions.pop()
 
 
+def buildkit_revision(configs, attestations, upstream):
+    if not PLATFORMS <= configs.keys() or not PLATFORMS <= attestations.keys():
+        raise ValueError("Required image platforms or BuildKit attestations missing")
+    labels = {}
+    for platform in PLATFORMS:
+        definition = attestations[platform]["SLSA"]["buildDefinition"]
+        args = definition["externalParameters"]["request"]["root"]["request"]["args"]
+        labels[platform] = {"config": {"Labels": {
+            PREFIX + "source": args["vcs:source"],
+            PREFIX + "revision": args["vcs:revision"],
+        }}}
+    return provenance(labels, upstream)
+
+
 def inspect(ref):
     output = run("docker", "buildx", "imagetools", "inspect", ref)
     matches = re.findall(rf"^Digest:\s+({DIGEST})$", output, re.MULTILINE)
@@ -108,7 +122,13 @@ def candidate(policy, current):
     if tag is None:
         return None
     digest, configs = inspect(f"{image}:{tag}")
-    revision = provenance(configs, upstream)
+    if policy.get("provenance") == "buildkit":
+        pinned = f"{image}:{tag}@{digest}"
+        attestations = json.loads(run("docker", "buildx", "imagetools", "inspect",
+                                      pinned, "--format", "{{json .Provenance}}"))
+        revision = buildkit_revision(configs, attestations, upstream)
+    else:
+        revision = provenance(configs, upstream)
     source = api(upstream, f"commits/{channel}{tag}")["sha"]
     reviewed = policy.get("reviewed_builds", {}).get(tag)
     if revision != source and reviewed != {"revision": revision, "digest": digest}:
@@ -168,8 +188,11 @@ def validate(package):
         override.write_text("services:\n  app_proxy:\n    image: app-proxy-config-only\n")
         env = dict(os.environ, APP_DATA_DIR=str(package.resolve()), APP_DATA_ROOT=tmp,
                    APP_PASSWORD="synthetic-test-password")
-        run("docker", "compose", "-f", str(package / "docker-compose.yml"),
-            "-f", str(override), "config", "--quiet", env=env)
+        path = package / "docker-compose.yml"
+        args = ["docker", "compose", "-f", str(path)]
+        if "app_proxy" in yaml.safe_load(path.read_text())["services"]:
+            args.extend(("-f", str(override)))
+        run(*args, "config", "--quiet", env=env)
 
 
 def main():

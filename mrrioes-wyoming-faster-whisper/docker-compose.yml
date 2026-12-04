@@ -1,0 +1,12 @@
+services:
+  server:
+    image: docker.io/rhasspy/wyoming-whisper:3.10.0@sha256:d767988552784f59bbd612fbfe493919f04c1d4a5b4c1e1e768a6f86f8daaf9c
+    init: true
+    restart: unless-stopped
+    command: ["--model", "small-int8", "--language", "de", "--download-dir", "/data"]
+    ports:
+      - "10300:10300/tcp"
+    volumes:
+      - ${APP_DATA_ROOT}/models:/data
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]

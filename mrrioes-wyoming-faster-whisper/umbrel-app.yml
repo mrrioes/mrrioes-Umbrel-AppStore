@@ -1,0 +1,20 @@
+manifestVersion: '1.1'
+id: mrrioes-wyoming-faster-whisper
+category: automation
+name: Wyoming Faster Whisper
+version: '0.1.0'
+tagline: Spracherkennung für Home Assistant
+description: Hintergrunddienst für Home Assistant über Wyoming TCP auf Port 10300. Einrichtung in Home Assistant.
+developer: Open Home Foundation
+website: https://github.com/OHF-Voice/wyoming-faster-whisper
+repo: https://github.com/OHF-Voice/wyoming-faster-whisper
+support: https://github.com/OHF-Voice/wyoming-faster-whisper/issues
+port: 10300
+dependencies: []
+gallery: []
+releaseNotes: Offizielles Wyoming-Image 3.10.0 mit deutschem Standard.
+defaultUsername: ''
+defaultPassword: ''
+storage:
+  dataRoot: data
+icon: https://raw.githubusercontent.com/mrrioes/mrrioes-Umbrel-AppStore/main/mrrioes-wyoming-faster-whisper/icon.png

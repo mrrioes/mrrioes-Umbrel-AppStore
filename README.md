@@ -44,3 +44,29 @@ Der Veröffentlichungsjob verwendet den GitHub-Bordtoken und einen regulären
 Fast-forward-Push. Verweigert eine Branch-Regel den Push, schlägt der Lauf
 sichtbar fehl. Der Smoke-Test prüft das Backend direkt. Der authentifizierte
 Umbrel-Gateway ist Teil der Prüfung auf einer separaten Umbrel-Instanz.
+
+## Wyoming für Home Assistant
+
+| Umbrel-App | TCP-Port | Voreinstellung |
+| --- | --- | --- |
+| Wyoming Faster Whisper | 10300 | `small-int8`, Deutsch (`de`), CPU |
+| Wyoming Piper | 10200 | `de_DE-thorsten-medium` |
+
+Beide Kacheln stehen für Hintergrunddienste und haben keine Weboberfläche.
+In Home Assistant unter **Einstellungen → Geräte & Dienste → Integration
+hinzufügen → Wyoming Protocol** jeweils die LAN-IP des Umbrel und den
+entsprechenden Port eintragen. Danach Whisper für Sprache-zu-Text und Piper
+für Text-zu-Sprache in der gewünschten Assist-Pipeline auswählen.
+
+Wyoming TCP ist unverschlüsselt und unauthentifiziert. Die Ports nur im
+vertrauenswürdigen LAN bzw. per Firewall gezielt für Home Assistant freigeben.
+Docker veröffentlicht die Ports auf den Host-Schnittstellen. Keine
+Router-Portweiterleitung oder öffentliche Freigabe einrichten.
+
+Beim ersten Start laden die Dienste ihre Modelle aus dem Internet in
+`models/` unter dem jeweiligen App-Datenverzeichnis. Vor dem Verbinden
+den Download abwarten. Für die beiden Modelle und Container mehrere GB
+freien Speicher einplanen. Die Modellwahl steht in den Compose-Argumenten
+`--model`, `--language` bzw. `--voice`. Die tägliche Store-Prüfung verwendet
+stabile OHF-Voice-Releases, offizielle Docker-Hub-Images und deren
+BuildKit-Provenienz für amd64 und arm64.

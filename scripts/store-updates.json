@@ -3,7 +3,10 @@
     "upstream": "MaxGramser/homeassistant_espscreen",
     "image": "ghcr.io/maxgramser/homeassistant_espscreen",
     "channel": "screens-v",
-    "services": ["server", "relay"]
+    "services": [
+      "server",
+      "relay"
+    ]
   },
   "mrrioes-ha-mcp": {
     "upstream": "homeassistant-ai/ha-mcp",
@@ -16,12 +19,35 @@
         "digest": "sha256:8da893a58da84be7c6e2a8057dfac4fc74821bc5bf17676b5223e439e914db2b"
       }
     },
-    "services": ["server"]
+    "services": [
+      "server"
+    ]
   },
   "mrrioes-ankerctl": {
     "upstream": "FabianRingel/ankerctl-ng",
     "image": "ghcr.io/fabianringel/ankerctl-ng",
     "channel": "rolling",
-    "services": ["prepare", "server"]
+    "services": [
+      "prepare",
+      "server"
+    ]
+  },
+  "mrrioes-wyoming-faster-whisper": {
+    "upstream": "OHF-Voice/wyoming-faster-whisper",
+    "image": "docker.io/rhasspy/wyoming-whisper",
+    "channel": "v",
+    "services": [
+      "server"
+    ],
+    "provenance": "buildkit"
+  },
+  "mrrioes-wyoming-piper": {
+    "upstream": "OHF-Voice/wyoming-piper",
+    "image": "docker.io/rhasspy/wyoming-piper",
+    "channel": "v",
+    "services": [
+      "server"
+    ],
+    "provenance": "buildkit"
   }
 }
