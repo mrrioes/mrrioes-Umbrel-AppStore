@@ -1,4 +1,5 @@
 """Resolve and validate updates for explicitly configured Store packages."""
+from functools import cache
 import hashlib
 import json
 import os
@@ -6,7 +7,9 @@ from pathlib import Path
 import re
 import subprocess
 from tempfile import TemporaryDirectory
-from urllib.request import urlopen
+from time import sleep, time
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import yaml
 
@@ -18,13 +21,65 @@ PLATFORMS = {"linux/amd64", "linux/arm64"}
 PREFIX = "org.opencontainers.image."
 
 
-def run(*args, **kwargs):
-    return subprocess.check_output(args, text=True, **kwargs)
+API_TOKEN = "STORE_GITHUB_API_TOKEN"
+MAX_RATE_LIMIT_WAIT = 75
 
 
+class NoRedirects(HTTPRedirectHandler):
+    """Keep the Authorization header on the configured HTTPS origin."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def run(*args, env=None, **kwargs):
+    child_env = dict(os.environ if env is None else env)
+    child_env.pop(API_TOKEN, None)
+    return subprocess.check_output(args, text=True, env=child_env, **kwargs)
+
+
+def rate_limit_wait(error):
+    if error.code not in (403, 429):
+        return None
+    headers = error.headers
+    primary = headers.get("X-RateLimit-Remaining") == "0"
+    retry_after = headers.get("Retry-After", "")
+    if (error.code == 403 and not primary and not retry_after
+            and b"rate limit" not in error.read(8192).lower()):
+        return None
+    reset = headers.get("X-RateLimit-Reset", "")
+    if primary and not reset.isdecimal():
+        return MAX_RATE_LIMIT_WAIT + 1
+    waits = [1]
+    if primary:
+        waits.append(int(reset) - time() + 1)
+    if retry_after:
+        waits.append(int(retry_after) if retry_after.isdecimal() else MAX_RATE_LIMIT_WAIT + 1)
+    elif not primary:
+        waits.append(60)
+    return max(waits)
+
+
+@cache
 def api(upstream, endpoint):
-    with urlopen(f"https://api.github.com/repos/{upstream}/{endpoint}", timeout=30) as response:
-        return json.load(response)
+    headers = {"Accept": "application/vnd.github+json"}
+    if token := os.getenv(API_TOKEN):
+        headers["Authorization"] = f"Bearer {token}"
+    request = Request(f"https://api.github.com/repos/{upstream}/{endpoint}", headers=headers)
+    opener = build_opener(NoRedirects())
+    for attempt in range(2):
+        try:
+            with opener.open(request, timeout=30) as response:
+                return json.load(response)
+        except HTTPError as error:
+            with error:
+                delay = rate_limit_wait(error)
+            if delay is None:
+                raise
+            if attempt or delay > MAX_RATE_LIMIT_WAIT:
+                raise SystemExit("GitHub API rate limited; deferring to the next run.") from None
+            print("::warning::GitHub API rate limited; retrying once after the required wait.")
+            sleep(delay)
 
 
 def version(value):
