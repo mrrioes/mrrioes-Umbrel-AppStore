@@ -2,7 +2,7 @@ manifestVersion: '1.1'
 id: mrrioes-tessera
 category: automation
 name: Tessera
-version: '0.1.2'
+version: '0.1.3'
 tagline: Display-Editor für Home Assistant
 description: Tessera Screen Manager für Home Assistant.
 developer: MaxGramser
@@ -13,7 +13,7 @@ port: 18499
 path: ''
 dependencies: []
 gallery: []
-releaseNotes: 'Offizielles Container-Update: 0.4.113.'
+releaseNotes: 'Offizielles Container-Update: 0.4.116.'
 defaultUsername: ''
 defaultPassword: ''
 storage:
