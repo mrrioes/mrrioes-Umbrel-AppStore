@@ -136,17 +136,36 @@ def buildkit_revision(configs, attestations, upstream):
     return provenance(labels, upstream)
 
 
-def inspect(ref):
+def image_digest(ref):
     output = run("docker", "buildx", "imagetools", "inspect", ref)
     matches = re.findall(rf"^Digest:\s+({DIGEST})$", output, re.MULTILINE)
     if len(matches) != 1:
         raise ValueError("Could not resolve OCI image index")
-    digest = matches[0]
+    return matches[0]
+
+
+def inspect(ref):
+    digest = image_digest(ref)
     # Inspect metadata by digest so a moving tag cannot mix two builds.
     pinned = ref.split("@", 1)[0] + "@" + digest
     configs = json.loads(run("docker", "buildx", "imagetools", "inspect", pinned,
                              "--format", "{{json .Image}}"))
     return digest, configs
+
+
+def release_arch_tags(image, tag):
+    """Match the official versioned index to the upstream per-architecture tags."""
+    digest = image_digest(f"{image}:{tag}")
+    manifest = json.loads(run("docker", "buildx", "imagetools", "inspect",
+                              f"{image}@{digest}", "--raw"))
+    for platform in sorted(PLATFORMS):
+        os_name, arch = platform.split("/")
+        matches = [entry["digest"] for entry in manifest["manifests"]
+                   if entry.get("platform", {}).get("os") == os_name
+                   and entry.get("platform", {}).get("architecture") == arch]
+        if len(matches) != 1 or matches[0] != image_digest(f"{image}:{tag}-{arch}"):
+            raise ValueError(f"Official release architecture digest mismatch: {platform}")
+    return digest
 
 
 def candidate(policy, current):
@@ -176,6 +195,9 @@ def candidate(policy, current):
                       policy.get("max_release"))
     if tag is None:
         return None
+    if policy.get("provenance") == "release-arch-tags":
+        digest = release_arch_tags(image, tag)
+        return f"{tag}@{digest}", tag
     digest, configs = inspect(f"{image}:{tag}")
     if policy.get("provenance") == "buildkit":
         pinned = f"{image}:{tag}@{digest}"

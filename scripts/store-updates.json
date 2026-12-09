@@ -49,5 +49,14 @@
       "server"
     ],
     "provenance": "buildkit"
+  },
+  "mrrioes-quasarr": {
+    "upstream": "rix1337/Quasarr",
+    "image": "ghcr.io/rix1337/quasarr",
+    "channel": "v.",
+    "services": [
+      "server"
+    ],
+    "provenance": "release-arch-tags"
   }
 }

@@ -1,0 +1,21 @@
+manifestVersion: '1.1'
+id: mrrioes-quasarr
+category: media
+name: Quasarr
+version: '0.1.0'
+tagline: Verbindet JDownloader mit Radarr und Sonarr
+description: Vermittelt Suchanfragen und Download-Aufträge zwischen Radarr oder Sonarr und JDownloader 2. Die Zugangsdaten und Quellen werden erst bei der Einrichtung hinterlegt.
+developer: rix1337
+website: https://github.com/rix1337/Quasarr
+repo: https://github.com/rix1337/Quasarr
+support: https://github.com/rix1337/Quasarr/issues
+port: 18580
+path: ''
+dependencies: []
+gallery: []
+releaseNotes: 'Erstveröffentlichung mit offiziellem Quasarr 6.1.6.'
+defaultUsername: ''
+defaultPassword: ''
+storage:
+  dataRoot: data
+icon: https://raw.githubusercontent.com/rix1337/Quasarr/a8c35a432d215e9f8a883992a35176633f3de459/Quasarr.png

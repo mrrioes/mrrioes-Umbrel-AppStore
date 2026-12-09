@@ -1,0 +1,16 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: server
+      APP_PORT: "8080"
+      PROXY_AUTH_ADD: "true"
+  server:
+    image: ghcr.io/rix1337/quasarr:6.1.6@sha256:f0b946c4a24f5263bcc5c81eb9ab95e5ffcb8396930e50c49af17a05593d226d
+    init: true
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Berlin
+    volumes:
+      - ${APP_DATA_DIR}/data:/config
+    cap_drop: [NET_ADMIN, NET_RAW]
+    security_opt: ["no-new-privileges:true"]
