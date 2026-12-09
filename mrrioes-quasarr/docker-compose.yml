@@ -10,6 +10,7 @@ services:
     restart: unless-stopped
     environment:
       TZ: Europe/Berlin
+      INTERNAL_ADDRESS: "http://mrrioes-quasarr_server_1:8080"
     volumes:
       - ${APP_DATA_DIR}/data:/config
     cap_drop: [NET_ADMIN, NET_RAW]

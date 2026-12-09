@@ -2,7 +2,7 @@ manifestVersion: '1.1'
 id: mrrioes-quasarr
 category: media
 name: Quasarr
-version: '0.1.0'
+version: '0.1.1'
 tagline: Verbindet JDownloader mit Radarr und Sonarr
 description: Vermittelt Suchanfragen und Download-Aufträge zwischen Radarr oder Sonarr und JDownloader 2. Die Zugangsdaten und Quellen werden erst bei der Einrichtung hinterlegt.
 developer: rix1337
@@ -13,7 +13,7 @@ port: 18580
 path: ''
 dependencies: []
 gallery: []
-releaseNotes: 'Erstveröffentlichung mit offiziellem Quasarr 6.1.6.'
+releaseNotes: 'Behebt den Docker-Start durch Setzen der erforderlichen internen Adresse.'
 defaultUsername: ''
 defaultPassword: ''
 storage:
