@@ -6,6 +6,17 @@ services:
       PROXY_AUTH_ADD: "true"
   server:
     image: ghcr.io/rix1337/quasarr:6.1.6@sha256:f0b946c4a24f5263bcc5c81eb9ab95e5ffcb8396930e50c49af17a05593d226d
+    # Quasarr 6.1.6 initializes its API key after the protected first-run wizard.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        while true; do
+          /opt/uv-tools/quasarr/bin/python /opt/umbrel-quasarr/startup.py
+          result=$?
+          if [ "$result" -ne 0 ]; then exit "$result"; fi
+          sleep 2
+        done
     init: true
     restart: unless-stopped
     environment:
@@ -13,5 +24,6 @@ services:
       INTERNAL_ADDRESS: "http://mrrioes-quasarr_server_1:8080"
     volumes:
       - ${APP_DATA_DIR}/data:/config
+      - ${APP_DATA_DIR}/startup.py:/opt/umbrel-quasarr/startup.py:ro
     cap_drop: [NET_ADMIN, NET_RAW]
     security_opt: ["no-new-privileges:true"]
