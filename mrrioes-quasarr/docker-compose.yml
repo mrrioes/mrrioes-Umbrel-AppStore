@@ -6,6 +6,44 @@ services:
       PROXY_AUTH_ADD: "true"
   server:
     image: ghcr.io/rix1337/quasarr:6.1.6@sha256:f0b946c4a24f5263bcc5c81eb9ab95e5ffcb8396930e50c49af17a05593d226d
+    # Quasarr 6.1.6 opens its authenticated first-run form before creating a key.
+    # Patch only that release, inside the disposable container filesystem.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        python3 - <<'PY'
+        from pathlib import Path
+        import os
+
+        marker = "# Umbrel first-run key initialization"
+        for info in Path("/opt/uv-tools").glob("*/lib/python*/site-packages/quasarr-6.1.6.dist-info"):
+            source = info.parent / "quasarr" / "__init__.py"
+            code = source.read_text()
+            if marker in code:
+                continue
+            anchor = "            hostnames_config(shared_state)\n"
+            if code.count(anchor) != 1:
+                raise RuntimeError("Unexpected Quasarr 6.1.6 first-run code")
+            new = code.replace(anchor,
+                "            # Umbrel first-run key initialization\n"
+                "            import secrets\n"
+                "            api_config = Config('API')\n"
+                "            if not api_config.get('key'):\n"
+                "                api_config.save('key', secrets.token_hex(32))\n"
+                + anchor)
+            compile(new, str(source), "exec")
+            tmp = source.with_suffix(".umbrel-tmp")
+            tmp.write_text(new)
+            os.chmod(tmp, source.stat().st_mode & 0o777)
+            tmp.replace(source)
+        PY
+        while true; do
+          result=0
+          quasarr || result=$?
+          if [ "$result" -ne 0 ]; then exit "$result"; fi
+          sleep 2
+        done
     init: true
     restart: unless-stopped
     environment:
