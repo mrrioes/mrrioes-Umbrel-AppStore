@@ -29,12 +29,12 @@ anzeigen. Die Installation erfolgt weiterhin in Umbrel.
 
 `scripts/store-updates.json` definiert je Paket das offizielle GitHub-Projekt,
 das Registry-Image, den Release-Kanal und die gemeinsam zu aktualisierenden
-Dienste. Neue App-Ordner ohne Richtlinie erzeugen eine Warnung. HA-MCP bleibt
-für Home Assistant 2026.11.3 bei maximal dem geprüften Release 9.3.0.
-HA-MCP 9.4.0 setzt Home Assistant 2026.12 voraus. Die Schranke wird nach einer
-erneuten Kompatibilitätsprüfung in der Richtlinie angepasst. Das offizielle
-9.3.0-Image stammt vom Add-on-Veröffentlichungscommit. Für diesen Build
-enthält die Richtlinie deshalb das geprüfte Paar aus OCI-Revision und Digest.
+Dienste. Neue App-Ordner ohne Richtlinie erzeugen eine Warnung. HA-MCP folgt
+stabilen Upstream-Releases ohne feste Versionsobergrenze. Vor der Installation
+die Home-Assistant-Anforderung in den Release-Hinweisen prüfen. HA-MCP 9.4.0
+setzt Home Assistant 2026.12 voraus. Für 9.5.0 gibt Upstream im Add-on-Manifest
+Home Assistant 2026.12.1 an. Weicht die OCI-Revision vom Git-Release-Tag ab,
+muss das konkrete Paar aus Revision und Digest separat verifiziert sein.
 
 Ankerctl verwendet den offiziellen Main-Build mit festem Digest und prüft
 Kaltstart und Upgrade mit synthetischen Daten in einem internen Docker-Netz.

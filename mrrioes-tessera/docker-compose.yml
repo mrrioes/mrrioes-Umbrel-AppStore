@@ -5,7 +5,7 @@ services:
       APP_PORT: '18099'
       PROXY_AUTH_ADD: 'true'
   server:
-    image: ghcr.io/maxgramser/homeassistant_espscreen:0.4.117@sha256:1dbaa28f5784e493abb6ac5628decf0ff4bfa7dc7980c82673d327326be46862
+    image: ghcr.io/maxgramser/homeassistant_espscreen:0.4.119@sha256:906170f953b52818e7f3794c3bdcd4447a25c36856a6947d0de67754f1712bb6
     init: true
     restart: unless-stopped
     entrypoint: [/bin/sh, /opt/tessera-relay/start.sh]
@@ -27,7 +27,7 @@ services:
     cap_drop: [NET_ADMIN, NET_RAW]
     security_opt: [no-new-privileges:true]
   relay:
-    image: ghcr.io/maxgramser/homeassistant_espscreen:0.4.117@sha256:1dbaa28f5784e493abb6ac5628decf0ff4bfa7dc7980c82673d327326be46862
+    image: ghcr.io/maxgramser/homeassistant_espscreen:0.4.119@sha256:906170f953b52818e7f3794c3bdcd4447a25c36856a6947d0de67754f1712bb6
     network_mode: service:server
     entrypoint: [python3, /opt/tessera-relay/relay.py]
     command: []

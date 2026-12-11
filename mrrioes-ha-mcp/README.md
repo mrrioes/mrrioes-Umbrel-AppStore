@@ -1,6 +1,6 @@
 # HA-MCP für Umbrel
 
-Verwendet das unveränderte [Original-Image von homeassistant-ai 9.3.0](https://github.com/homeassistant-ai/ha-mcp/releases/tag/v9.3.0) für Home Assistant 2026.11. Upstream 9.4.0 benötigt Home Assistant 2026.12.
+Der Store folgt stabilen Releases von [homeassistant-ai](https://github.com/homeassistant-ai/ha-mcp/releases). Ab HA-MCP 9.4.0 ist Home Assistant 2026.12 erforderlich. Für [HA-MCP 9.5.0](https://github.com/homeassistant-ai/ha-mcp/releases/tag/v9.5.0) nennt das Upstream-Add-on-Manifest Home Assistant 2026.12.1. Vor dem Update die Home-Assistant-Version prüfen.
 
 ## Einrichtung
 
