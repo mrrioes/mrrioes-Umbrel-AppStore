@@ -4,14 +4,14 @@ name: Ankerctl NG
 tagline: Lokales Dashboard für AnkerMake-Drucker
 icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRSirOWo3ZFaip7OcyCgoZUkkXT9RN1MSuWug&s'
 category: utilities
-version: '0.1.6'
+version: '0.1.7'
 port: 18470
 description: "Ankerctl NG für AnkerMake M5 und M5C mit optionaler Kamera-Bridge zu MQTT."
 developer: Fabian Ringel
 repo: https://github.com/fabianringel/ankerctl-ng
 dependencies: []
 gallery: []
-releaseNotes: 'Erlaubt optional den Start ohne API-Key auf nicht-loopback Interfaces; der Umbrel-API-Key bleibt standardmäßig aktiv. Pro Installation unter Einstellungen abschaltbar.'
+releaseNotes: 'M5: PPPP nutzt das Hostnetz. Der HTTP-Server bindet an Loopback; der Zugriff über Umbrel bleibt geschützt.'
 environment:
   - name: ANKERCTL_ALLOW_INSECURE
     services: [server]

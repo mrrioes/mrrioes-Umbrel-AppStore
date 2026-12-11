@@ -1,7 +1,7 @@
 services:
   app_proxy:
     environment:
-      APP_HOST: server
+      APP_HOST: mrrioes-ankerctl_transport_1
       APP_PORT: '4470'
       PROXY_AUTH_ADD: 'true'
     container_name: mrrioes-ankerctl_app_proxy_1
@@ -9,13 +9,14 @@ services:
     image: ghcr.io/fabianringel/ankerctl-ng:latest@sha256:b33d6c729e799820f212f6362473f0778361fdab8d3365ad3e1e1c3a3308f39f
     user: "0:0"
     entrypoint: ["/bin/sh", "-c"]
-    command: ["chown -R 1000:1000 /data/config /data/captures /data/logs /data/camera-bridge-config && chown 1000:1000 /data/camera-status"]
+    command: ["chown -R 1000:1000 /data/config /data/captures /data/logs /data/camera-bridge-config && chown 1000:1000 /data/camera-status /run/anker-transport && chmod 0700 /run/anker-transport"]
     volumes:
       - {type: bind, source: '${APP_DATA_ROOT}/config', target: /data/config, bind: {create_host_path: false}}
       - {type: bind, source: '${APP_DATA_ROOT}/captures', target: /data/captures, bind: {create_host_path: false}}
       - {type: bind, source: '${APP_DATA_ROOT}/logs', target: /data/logs, bind: {create_host_path: false}}
       - ${APP_DATA_ROOT}/camera-bridge/status:/data/camera-status
       - ${APP_DATA_ROOT}/camera-bridge/config:/data/camera-bridge-config
+      - transport:/run/anker-transport
     network_mode: none
     restart: "no"
   server:
@@ -24,6 +25,8 @@ services:
       prepare:
         condition: service_completed_successfully
     image: ghcr.io/fabianringel/ankerctl-ng:latest@sha256:b33d6c729e799820f212f6362473f0778361fdab8d3365ad3e1e1c3a3308f39f
+    command: [ankerctl-ng, webserver, --listen, '127.0.0.1:4470']
+    restart: unless-stopped
     env_file:
       - ${APP_DATA_DIR}/defaults.env
       - path: ${APP_DATA_ROOT}/app.env
@@ -39,14 +42,51 @@ services:
       - {type: bind, source: '${APP_DATA_ROOT}/config', target: /home/ankerctl/.ankerctl-ng, bind: {create_host_path: false}}
       - {type: bind, source: '${APP_DATA_ROOT}/captures', target: /captures, bind: {create_host_path: false}}
       - {type: bind, source: '${APP_DATA_ROOT}/logs', target: /logs, bind: {create_host_path: false}}
-    networks: [isolated]
-    cap_drop: [NET_ADMIN, NET_RAW]
+    network_mode: host
+    cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     container_name: mrrioes-ankerctl_server_1
+  transport-host:
+    image: ghcr.io/mrrioes/anker-camera-relay:git-a97e662fcd475c1287f2c528e63142bac857d100@sha256:995cb696f3d78f7d8a2172c635c2c75869068cd15b5381eb083be35c7c981591
+    user: "1000:1000"
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    pids_limit: 16
+    depends_on:
+      server:
+        condition: service_healthy
+    network_mode: host
+    entrypoint: [python3, /opt/pppp-transport.py, host]
+    volumes:
+      - transport:/run/anker-transport
+      - ${APP_DATA_DIR}/hooks/pppp-transport.py:/opt/pppp-transport.py:ro
+  transport:
+    image: ghcr.io/mrrioes/anker-camera-relay:git-a97e662fcd475c1287f2c528e63142bac857d100@sha256:995cb696f3d78f7d8a2172c635c2c75869068cd15b5381eb083be35c7c981591
+    user: "1000:1000"
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    pids_limit: 16
+    depends_on: [transport-host]
+    entrypoint: [python3, /opt/pppp-transport.py, bridge]
+    container_name: mrrioes-ankerctl_transport_1
+    networks:
+      isolated:
+        aliases: [server]
+    volumes:
+      - transport:/run/anker-transport:ro
+      - ${APP_DATA_DIR}/hooks/pppp-transport.py:/opt/pppp-transport.py:ro
   camera-relay:
     image: ghcr.io/mrrioes/anker-camera-relay:git-a97e662fcd475c1287f2c528e63142bac857d100@sha256:995cb696f3d78f7d8a2172c635c2c75869068cd15b5381eb083be35c7c981591
     user: "1000:1000"
-    depends_on: [server]
+    depends_on: [transport]
     env_file:
       - ${APP_DATA_DIR}/defaults.env
       - path: ${APP_DATA_ROOT}/app.env
@@ -73,3 +113,6 @@ networks:
   isolated:
     internal: false
     enable_ipv6: false
+
+volumes:
+  transport:
