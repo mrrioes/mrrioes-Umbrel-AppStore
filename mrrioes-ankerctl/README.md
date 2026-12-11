@@ -2,6 +2,12 @@
 
 The Umbrel app ID is `mrrioes-ankerctl`; its persistent app data remains under `data/`. The authenticated Umbrel gateway continues to use port 18470 and does not expose the backend port 4470. The upstream Ankerctl server remains pinned and is updated by the existing daily updater.
 
+## Insecure exposure option
+
+`ANKERCTL_ALLOW_INSECURE` defaults to `true` so Ankerctl can start when configured with a non-loopback listen address. Change it per installation in Umbrel App Settings (`true` or `false`). On Umbrel versions without that setting, an optional `data/app.env` can override the packaged default, for example `ANKERCTL_ALLOW_INSECURE=false`; this file persists across app updates. A saved Umbrel setting takes precedence over `data/app.env`.
+
+This option only permits startup without a key on non-loopback interfaces. It does not disable authentication when `ANKERCTL_API_KEY` is set. This package still supplies Umbrel's generated `APP_PASSWORD` as `ANKERCTL_API_KEY`, so Slicer requests still need that key; this change does not provide keyless Slicer access. Keep the authenticated Umbrel gateway and existing credentials unchanged.
+
 ## Optional camera-to-MQTT bridge
 
 The app now starts a separate, restricted `camera-relay` service as part of the normal Compose lifecycle. It requests JPEG frames from Ankerctl's authenticated `/api/camera/frame` endpoint over the private app network and publishes them with QoS 1 to a configured MQTT broker over TLS. It does not access the printer directly, use raw sockets, publish a host port, or provide a web UI.
