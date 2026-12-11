@@ -11,3 +11,5 @@
 **/camera-bridge/status/
 *.tar
 *.tar.gz
+
+**/mqtt-relay.json

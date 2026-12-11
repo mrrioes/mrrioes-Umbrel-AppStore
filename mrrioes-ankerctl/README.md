@@ -13,3 +13,37 @@ Zusätzlich für die Kamera:
 - `compose.camera.yml` ist eine Ergänzung zum Basispaket, **kein** von Umbrel automatisch geladenes Override. Den zusätzlichen Dienst bei gestoppter App in die tatsächlich von Umbrel verwendete Compose-Konfiguration übernehmen und die resultierende Konfiguration kontrollieren, bevor die App gestartet wird.
 
 Die Bridge ist absichtlich nicht Teil der Basisdatei, weil der Store lokale Images beim Installieren oder Aktualisieren nicht zuverlässig wie normale Compose-Starts behandelt. Nach einem Store-Update prüfen, ob die Bridge-Konfiguration erhalten geblieben ist. Nicht davon ausgehen, dass ein Update eine gestoppte App gestoppt lässt. Vor einem Live-Test, der den Drucker erreichen darf, die andere Ankerctl-Instanz ausschließen.
+
+## Kamera-Bridge im App-Lifecycle (Entwurf)
+
+Eine veröffentlichbare Bridge gehört als Dienst in die normale
+`docker-compose.yml`. Umbrel verwendet diese Datei für Installation,
+Start, Stopp und Update. Die separate `compose.camera.yml` ist das
+bestehende lokale Override. Umbrels Image-Inventar wertet auch
+deaktivierte Compose-Profile aus, daher ist ein Profil mit lokalem
+Image keine Lösung für ein öffentliches Paket.
+
+Für den regulären Dienst wird ein verteilbares, per Digest fixiertes
+Registry-Image benötigt. Der Dienst teilt das Netzwerk mit `server`,
+veröffentlicht keinen Host-Port und liest private Konfiguration aus dem
+bestehenden App-Datenpfad. Fehlt die Konfiguration, bleibt der Dienst
+ohne Druckerzugriff im Leerlauf. Eine vorhandene Konfiguration muss
+weiterhin lokal bleiben. Startkommando, erforderliche Berechtigungen,
+Schreibpfade und unterstützte Architekturen sind am tatsächlichen
+Bridge-Image zu prüfen.
+
+Vor Freigabe mit leerem App-Datenverzeichnis und mit synthetischer
+Konfiguration über den Umbrel-Startpfad testen. Der Test umfasst den
+Ankerctl-Healthcheck, den Snapshot-Upload gegen einen lokalen Stub sowie
+Stoppen und Aktualisieren beider Dienste. Der öffentliche Basisdienst
+muss beim Fehlen einer privaten Konfiguration normal starten.
+
+Der unabhängige Entwurf unter `camera-relay/` verwendet den öffentlichen
+Ankerctl-Endpunkt `/api/camera/frame` im App-Netzwerk und veröffentlicht
+JPEG-Bytes mit QoS 1 an einen TLS-gesicherten MQTT-Broker. Die private
+Datei `camera-bridge/config/mqtt-relay.json` enthält `broker`, optional
+`port` (Standard 8883), `topic`, `username` und `password`. Ohne diese
+Datei wartet der Worker. Die Datei muss mit Modus 0600 für UID 1000 lesbar sein. Der lokale Status meldet `idle`, `published`
+oder `error`. Das neue Format lässt die bisherige Konfiguration und
+deren Statusdateien unangetastet. Der lokale Image-Tag im Entwurf muss
+vor einer Store-Freigabe durch einen abrufbaren Digest ersetzt werden.

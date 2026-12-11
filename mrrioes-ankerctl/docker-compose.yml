@@ -9,11 +9,12 @@ services:
     image: ghcr.io/fabianringel/ankerctl-ng:latest@sha256:b33d6c729e799820f212f6362473f0778361fdab8d3365ad3e1e1c3a3308f39f
     user: "0:0"
     entrypoint: ["/bin/sh", "-c"]
-    command: ["chown -R 1000:1000 /data/config /data/captures /data/logs"]
+    command: ["chown -R 1000:1000 /data/config /data/captures /data/logs && chown 1000:1000 /data/camera-status"]
     volumes:
       - {type: bind, source: '${APP_DATA_ROOT}/config', target: /data/config, bind: {create_host_path: false}}
       - {type: bind, source: '${APP_DATA_ROOT}/captures', target: /data/captures, bind: {create_host_path: false}}
       - {type: bind, source: '${APP_DATA_ROOT}/logs', target: /data/logs, bind: {create_host_path: false}}
+      - ${APP_DATA_ROOT}/camera-bridge/status:/data/camera-status
     network_mode: none
     restart: "no"
   server:
@@ -42,6 +43,33 @@ services:
     cap_drop: [NET_ADMIN, NET_RAW]
     security_opt: ['no-new-privileges:true']
     container_name: mrrioes-ankerctl_server_1
+  camera-relay:
+    # Staging only: replace with a verified registry digest before release.
+    image: local/anker-camera-relay:0.1.0
+    user: "1000:1000"
+    depends_on: [server]
+    env_file:
+      - ${APP_DATA_DIR}/defaults.env
+      - path: ${APP_DATA_ROOT}/app.env
+        required: false
+    networks: [isolated]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 96m
+    cpus: 0.25
+    pids_limit: 24
+    volumes:
+      - ${APP_DATA_ROOT}/camera-bridge/config:/bridge-config:ro
+      - ${APP_DATA_ROOT}/camera-bridge/status:/status
+    healthcheck:
+      test: [CMD, python3, -c, 'import json,time; d=json.load(open("/status/mqtt-relay-status.json")); assert time.time()-d["timestamp"] < 100']
+      interval: 30s
+      timeout: 4s
+      retries: 3
+      start_period: 40s
+
 networks:
   isolated:
     internal: false
