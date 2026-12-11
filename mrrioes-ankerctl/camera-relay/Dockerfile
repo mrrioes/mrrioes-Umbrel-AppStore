@@ -3,5 +3,5 @@ COPY requirements.txt /tmp/requirements.txt
 RUN --mount=type=secret,id=pip_ca \
     if [ -f /run/secrets/pip_ca ]; then export PIP_CERT=/run/secrets/pip_ca; fi; \
     pip install --no-cache-dir --require-hashes --only-binary=:all: -r /tmp/requirements.txt
-COPY --chmod=0444 relay.py /opt/camera-relay/relay.py
-ENTRYPOINT ["python3", "-I", "-B", "/opt/camera-relay/relay.py"]
+COPY --chmod=0444 relay.py /opt/camera-relay.py
+ENTRYPOINT ["python3", "-I", "-B", "/opt/camera-relay.py"]
