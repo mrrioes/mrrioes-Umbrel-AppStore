@@ -1,0 +1,15 @@
+{
+	admin off
+	https_port {$CADDY_HTTPS_PORT}
+	auto_https disable_redirects
+}
+https://{$CADDY_DOMAIN}:{$CADDY_HTTPS_PORT} {
+	bind {$CADDY_BIND_IP}
+	tls {
+		issuer acme {
+			disable_http_challenge
+			alt_tlsalpn_port {$CADDY_HTTPS_PORT}
+		}
+	}
+	reverse_proxy {$CADDY_UPSTREAM}
+}

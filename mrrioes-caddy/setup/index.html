@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caddy auf Umbrel</title>
+<style>
+body{color-scheme:light dark;font:1rem/1.6 system-ui;max-width:39rem;margin:10vh auto;padding:0 1.25rem}
+h1{line-height:1.15}code{overflow-wrap:anywhere}a{color:inherit}
+</style>
+<h1>Caddy auf Umbrel</h1>
+<p>Diese Kachel zeigt die Einrichtungsanleitung, nicht den Zustand des Reverse-Proxys.</p>
+<ol>
+<li>Unter <strong>App-Einstellungen → Erweitert → Umgebungsvariablen</strong> DNS-Namen und Umbrel-LAN-IP eintragen.</li>
+<li>HTTPS-Port und HTTP-Ziel prüfen. Die Vorgaben sind <code>8443</code> und <code>127.0.0.1:8123</code> für lokalen Home Assistant.</li>
+<li><strong>Anwenden und neu starten</strong> wählen. Routerfreigaben werden nicht verändert.</li>
+</ol>
+<p>Eine eigene <code>app-data/mrrioes-caddy/data/conf/Caddyfile</code> hat Vorrang. Ohne Konfiguration öffnet der Reverse-Proxy keinen Port.</p>
+<p><a href="https://github.com/mrrioes/mrrioes-Umbrel-AppStore/tree/main/mrrioes-caddy">Anleitung mit Beispiel und Umzugsschritten</a></p>
+</html>

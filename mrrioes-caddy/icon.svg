@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Caddy">
+  <rect width="256" height="256" rx="56" fill="#11253c"/>
+  <path d="M75 110V86l53-23 53 23v39c0 33-20 54-53 72-33-18-53-39-53-72z" fill="#163b52" stroke="#61ddc8" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M148 106a30 30 0 1 0 0 45" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
+</svg>

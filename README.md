@@ -4,6 +4,8 @@ Eigene App-Pakete für umbrelOS. Es werden keine Zugangsdaten, produktiven Konfi
 
 ## Pakete
 
+- **Caddy**: [Umbrel-Paket und Umzug eines vorhandenen Reverse-Proxys](./mrrioes-caddy/README.md).
+
 - **Quasarr**: [Umbrel-Paket und Einrichtung](./mrrioes-quasarr/README.md). Nutzt das offizielle Image von rix1337.
 
 - **HA-MCP**: [Umbrel-Paket und Einrichtung](./mrrioes-ha-mcp/README.md). Nutzt das Original-Image von homeassistant-ai.

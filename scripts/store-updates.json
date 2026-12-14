@@ -61,5 +61,14 @@
       "server"
     ],
     "provenance": "release-arch-tags"
+  },
+  "mrrioes-caddy": {
+    "upstream": "docker-library/official-images",
+    "image": "docker.io/library/caddy",
+    "channel": "official-caddy-alpine",
+    "services": [
+      "server",
+      "setup"
+    ]
   }
 }

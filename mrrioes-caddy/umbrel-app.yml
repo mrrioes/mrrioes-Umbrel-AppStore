@@ -1,0 +1,41 @@
+manifestVersion: '1.1'
+id: mrrioes-caddy
+name: Caddy
+category: networking
+version: '0.1.0'
+tagline: HTTPS-Reverse-Proxy mit Einrichtung in Umbrel
+description: >-
+  Offizielles Caddy-Image für einen eigenen Reverse-Proxy. Die Umbrel-Kachel
+  öffnet eine Einrichtungsseite. Domain und Ziel können in den App-Einstellungen
+  gesetzt werden. Ohne Konfiguration startet kein Reverse-Proxy. Konfiguration und TLS-Daten bleiben im App-Datenordner.
+developer: Caddy
+website: https://caddyserver.com
+repo: https://github.com/caddyserver/caddy
+support: https://caddy.community
+port: 18443
+path: ''
+dependencies: []
+gallery: []
+releaseNotes: 'Erstveröffentlichung mit offiziellem Caddy 2.11.9.'
+defaultUsername: ''
+defaultPassword: ''
+storage:
+  dataRoot: data
+icon: https://raw.githubusercontent.com/mrrioes/mrrioes-Umbrel-AppStore/main/mrrioes-caddy/icon.svg
+environment:
+  - name: CADDY_DOMAIN
+    services: [server]
+    default: ''
+    note: Öffentlicher DNS-Name ohne https://, Port oder Pfad.
+  - name: CADDY_BIND_IP
+    services: [server]
+    default: ''
+    note: Private IPv4-Adresse des Umbrel-LAN-Anschlusses.
+  - name: CADDY_HTTPS_PORT
+    services: [server]
+    default: '8443'
+    note: Freier interner HTTPS-Port auf Umbrel (1024 bis 65535).
+  - name: CADDY_UPSTREAM
+    services: [server]
+    default: '127.0.0.1:8123'
+    note: HTTP-Backend als Host:Port. Der Standard ist lokaler Home Assistant.

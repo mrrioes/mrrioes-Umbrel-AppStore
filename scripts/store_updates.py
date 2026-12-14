@@ -1,4 +1,5 @@
 """Resolve and validate updates for explicitly configured Store packages."""
+from base64 import b64decode
 from functools import cache
 import hashlib
 import json
@@ -169,9 +170,68 @@ def release_arch_tags(image, tag):
     return digest
 
 
+def caddy_release(recipe, current):
+    """Choose the newest versioned Alpine tag from Docker Official Images."""
+    selected = {}
+    for stanza in re.split(r"\n\s*\n", recipe):
+        fields = {}
+        for line in stanza.splitlines():
+            if match := re.match(r"^(Tags|GitRepo|GitCommit|Directory|Architectures):\s*(.+)$", line):
+                fields[match[1]] = match[2].strip()
+        if fields.get("GitRepo", "").rstrip("/").removesuffix(".git") != "https://github.com/caddyserver/caddy-docker":
+            continue
+        if not re.fullmatch(REVISION, fields.get("GitCommit", "")):
+            continue
+        if not re.fullmatch(r"[0-9]+\.[0-9]+/alpine", fields.get("Directory", "")):
+            continue
+        if not {"amd64", "arm64v8"} <= {a.strip() for a in fields.get("Architectures", "").split(",")}:
+            continue
+        for tag in fields.get("Tags", "").split(","):
+            match = re.fullmatch(rf"({VERSION})-alpine", tag.strip())
+            if match and version(match[1]) > version(current.removesuffix("-alpine")):
+                selected[match[1]] = (fields["GitCommit"], fields["Directory"])
+    if not selected:
+        return None
+    latest = max(selected, key=version)
+    return (latest + "-alpine", *selected[latest])
+
+
+def caddy_platforms(index, tag, revision, directory):
+    expected_source = f"https://github.com/caddyserver/caddy-docker.git#{revision}:{directory}"
+    valid = set()
+    for entry in index["manifests"]:
+        platform = entry.get("platform", {})
+        name = f"{platform.get('os')}/{platform.get('architecture')}"
+        if name not in PLATFORMS:
+            continue
+        labels = entry.get("annotations", {})
+        if (name in valid or labels.get(PREFIX + "source") != expected_source
+                or labels.get(PREFIX + "revision") != revision
+                or labels.get(PREFIX + "version") != tag):
+            raise ValueError(f"Unexpected official Caddy image provenance for {name}")
+        valid.add(name)
+    if not PLATFORMS <= valid:
+        raise ValueError("Required official Caddy image platforms missing")
+
+
 def candidate(policy, current):
     upstream, image, channel = (policy[key] for key in ("upstream", "image", "channel"))
     tag, old_digest = current.split("@")
+    if channel == "official-caddy-alpine":
+        if (upstream, image) != ("docker-library/official-images", "docker.io/library/caddy"):
+            raise ValueError("Unexpected Caddy official image source")
+        recipe = api(upstream, "contents/library/caddy")
+        if recipe["encoding"] != "base64":
+            raise ValueError("Unexpected Caddy official recipe encoding")
+        release = caddy_release(b64decode(recipe["content"]).decode(), tag)
+        if release is None:
+            return None
+        target, revision, directory = release
+        digest = image_digest(f"{image}:{target}")
+        index = json.loads(run("docker", "buildx", "imagetools", "inspect",
+                               f"{image}@{digest}", "--raw"))
+        caddy_platforms(index, target, revision, directory)
+        return f"{target}@{digest}", target.removesuffix("-alpine")
     if channel == "rolling":
         if tag != "latest":
             raise ValueError("Unexpected rolling tag")
@@ -234,7 +294,8 @@ def update(package, policy):
         raise ValueError("Coupled images disagree")
     old = pins.pop()
     current = old.removeprefix(image + ":")
-    if not re.fullmatch(rf"(?:latest|{VERSION})@{DIGEST}", current):
+    valid_tag = rf"{VERSION}-alpine" if policy.get("channel") == "official-caddy-alpine" else rf"(?:latest|{VERSION})"
+    if not re.fullmatch(rf"{valid_tag}@{DIGEST}", current):
         raise ValueError("Current image is not pinned")
     result = candidate(policy, current)
     if result is None:

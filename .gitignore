@@ -13,3 +13,5 @@
 *.tar.gz
 
 **/mqtt-relay.json
+
+/mrrioes-caddy/data/
