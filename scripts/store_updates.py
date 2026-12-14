@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+from shutil import copytree
 import subprocess
 from tempfile import TemporaryDirectory
 from time import sleep, time
@@ -261,6 +262,11 @@ def update(package, policy):
 
 def validate(package):
     with TemporaryDirectory() as tmp:
+        if package.name == "mrrioes-tessera":
+            # Umbrel's exports.sh creates this file at runtime. Simulate its
+            # default in a throwaway package copy, never in the checkout.
+            package = copytree(package, Path(tmp) / package.name)
+            (package / "media-runtime.env").write_text("SCREEN_CAMERA_URL=\n")
         override = Path(tmp) / "proxy.yml"
         override.write_text("services:\n  app_proxy:\n    image: app-proxy-config-only\n")
         env = dict(os.environ, APP_DATA_DIR=str(package.resolve()), APP_DATA_ROOT=tmp,
