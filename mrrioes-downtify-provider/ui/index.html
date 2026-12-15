@@ -1,0 +1,43 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downtify für MA</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:810px;padding:7vh 20px;background:#101117;color:#f6f7fc;font:16px/1.5 system-ui}h1{font-size:clamp(23px,5vw,36px);letter-spacing:-.04em;margin:6px 0 24px}small,dt,pre{color:#b6bbcb}section{background:#1b1e29;border:1px solid #333744;padding:22px;border-radius:20px;margin:18px 0}dl,nav{display:flex;flex-wrap:wrap;gap:12px}dl div{flex:1;min-width:145px}dd{margin:4px 0;font-weight:650}button{background:#323747;font:inherit;color:white;border:0;border-radius:10px;padding:10px 15px;cursor:pointer}button:first-child{background:#087260}button:last-child{color:#ffb1bc}button:disabled{opacity:.5}pre{white-space:pre-wrap;font-size:13px}b{color:#7fe5c3}output{color:#73e8ce}summary{cursor:pointer}
+</style>
+<small>MUSIC ASSISTANT &nbsp; / &nbsp; LOKALE MUSIK</small><h1><b>↓</b> Downtify für MA</h1>
+<section><strong id="msg">Dienst startet …</strong>
+<dl><div><dt>MA-Container</dt><dd id="ma">–</dd></div><div><dt>Installiert</dt><dd id="ver">–</dd></div><div><dt>GitHub-Stand</dt><dd id="latest">–</dd></div></dl>
+<nav><button id="install">Installieren</button><button id="check">Updates prüfen</button><button id="remove">Entfernen</button></nav>
+<p><output id="result"></output></p><small id="info"></small></section>
+<p id="update" hidden>Auf GitHub gibt es Änderungen. Eine neue Provider-Version wird über das Umbrel-Paket bereitgestellt.</p>
+<h2>Musikquelle einrichten</h2>
+<p>Öffne in Music Assistant <strong>Einstellungen → Musikquellen → Hinzufügen → Downtify</strong>. Übernimm diese Vorgaben.</p>
+<dl><div><dt>Serveradresse</dt><dd>http://downtify:8000</dd></div><div><dt>Musikordner</dt><dd>/media/downtify</dd></div></dl>
+<p>Die Kachel ermittelt die interne Adresse automatisch. Über diese Quelle kann bereits das Abspielen einen Download des gesamten Albums auslösen.</p>
+<small>Vor der Deinstallation zuerst die Musikquelle in Music Assistant löschen und dann hier „Entfernen“ wählen. Vorhandene Musikdateien bleiben erhalten.</small>
+<details open><summary>Protokoll</summary><pre id="log"></pre></details>
+<script nonce="TOKEN_VALUE">
+const el=id=>document.getElementById(id);
+async function refresh(){
+try{
+const s=await (await fetch('/status')).json();
+if(!s.time)return;
+el('msg').textContent=s.stale?'Keine aktuelle Meldung vom Dienst':s.message;
+el('ma').textContent=s.stale?'Unbekannt':s.connected?'Verbunden':'Nicht gefunden';
+el('ver').textContent=s.version||'–';
+el('latest').textContent=s.latest||"–";
+el('install').textContent=s.version?'Neu installieren':'Installieren';
+el('update').hidden=!s.available;
+el('install').disabled=el('remove').disabled=s.version==='foreign'||s.stale;
+el('info').textContent='Automatische Wiederherstellung '+(s.enabled?'aktiv':'aus')+' · Stand '+new Date(s.time*1000).toLocaleString('de-DE');
+el('log').textContent=s.log.join('\n')||'Noch keine Einträge';
+}catch{el('msg').textContent='Status nicht erreichbar'}
+}
+for(const button of document.querySelectorAll('button'))button.onclick=async()=>{
+if(button.id!=='check'&&!confirm(button.textContent+'? Music Assistant startet bei Änderungen neu. Die Wiedergabe wird unterbrochen.'))return;
+button.disabled=true;
+try{const r=await fetch('/'+button.id,{method:'POST',headers:{'X-Action-Key':'TOKEN_VALUE'}});
+el('result').textContent=r.ok?'Auftrag vorgemerkt. Siehe Protokoll.':'Auftrag fehlgeschlagen. Seite neu laden.'}
+catch{el('result').textContent='Dienst nicht erreichbar'}
+setTimeout(()=>{button.disabled=false;refresh()},3500)};
+refresh();setInterval(refresh,5000);
+</script></html>

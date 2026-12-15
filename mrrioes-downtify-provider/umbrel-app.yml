@@ -1,0 +1,25 @@
+manifestVersion: '1.1'
+id: mrrioes-downtify-provider
+name: Downtify für MA
+version: '0.1.0'
+category: media
+tagline: Downtify als Musikquelle für Music Assistant
+description: >
+  Installiert den inoffiziellen Downtify-Provider in der offiziellen
+  Music-Assistant-App. Die separate Downtify-App lädt die Musik herunter.
+  Bereits das Abspielen über diese Quelle kann ein ganzes Album speichern.
+  Die Kachel stellt den Provider nach einem Containerwechsel wieder her.
+  Änderungen am Provider starten Music Assistant kurz neu. Der Dienst
+  benötigt den Docker-Socket mit weitreichenden Administratorrechten.
+  Vor der Deinstallation in der Kachel auf Entfernen klicken.
+developer: mrrioes
+website: https://github.com/maestrocanello67/downtify-music-provider
+repo: https://github.com/mrrioes/mrrioes-Umbrel-AppStore
+support: https://github.com/mrrioes/mrrioes-Umbrel-AppStore/issues
+icon: https://raw.githubusercontent.com/mrrioes/mrrioes-Umbrel-AppStore/main/mrrioes-downtify-provider/icon.svg
+port: 18590
+dependencies: [music-assistant, downtify]
+gallery: []
+releaseNotes: 'Eigenständige Kachel mit automatischer Adress- und Ordnerprüfung. Provider 9c332bd80.'
+defaultUsername: ''
+defaultPassword: ''

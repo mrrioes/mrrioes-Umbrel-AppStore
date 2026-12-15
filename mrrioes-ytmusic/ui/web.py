@@ -29,7 +29,7 @@ class UI(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.headers.get('X-Action-Key')!=TOKEN:
             return self.send(403)
-        if self.path not in ('/install','/remove','/check','/update','/dt-install','/dt-remove'):
+        if self.path not in ('/install','/remove','/check','/update'):
             return self.send(404)
         try:
             (QUEUE/self.path[1:]).touch(exist_ok=False)

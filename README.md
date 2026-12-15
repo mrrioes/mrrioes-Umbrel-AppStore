@@ -4,7 +4,9 @@ Eigene App-Pakete für umbrelOS. Es werden keine Zugangsdaten, produktiven Konfi
 
 ## Pakete
 
-- **Music Assistant Extensions** – [YouTube Music Free und Downtify für Music Assistant](./mrrioes-ytmusic/README.md).
+- **Downtify für MA** – [Eigene Kachel für die Downtify-Musikquelle](./mrrioes-downtify-provider/README.md).
+
+- **YouTube Music Free** – [Musikquelle für die offizielle Music-Assistant-App](./mrrioes-ytmusic/README.md).
 
 - **Caddy**: [Umbrel-Paket und Umzug eines vorhandenen Reverse-Proxys](./mrrioes-caddy/README.md).
 
