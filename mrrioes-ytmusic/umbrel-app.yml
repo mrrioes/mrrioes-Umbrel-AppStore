@@ -1,0 +1,23 @@
+manifestVersion: '1.1'
+id: mrrioes-ytmusic
+name: YouTube Music Free
+version: '0.1.0'
+category: media
+tagline: YouTube Music in Music Assistant einrichten
+description: >
+  Verwaltet den inoffiziellen Musikprovider von sproft für die offizielle
+  Music-Assistant-App. Installiert ihn beim ersten Start und stellt ihn
+  nach Containerwechseln wieder her. Änderungen starten Music Assistant neu.
+  Der Hintergrunddienst benötigt umfassende Docker-Rechte auf dem Host.
+  Vor der Deinstallation zuerst in der Kachel auf Entfernen klicken.
+developer: mrrioes
+website: https://github.com/sproft/ytmusic-free-provider
+repo: https://github.com/mrrioes/mrrioes-Umbrel-AppStore
+support: https://github.com/mrrioes/mrrioes-Umbrel-AppStore/issues
+icon: https://raw.githubusercontent.com/mrrioes/mrrioes-Umbrel-AppStore/main/mrrioes-ytmusic/icon.svg
+port: 18589
+dependencies: [music-assistant]
+gallery: []
+releaseNotes: 'Erstversion mit Provider v1.2.5, täglicher Updateprüfung und manueller Freigabe.'
+defaultUsername: ''
+defaultPassword: ''
