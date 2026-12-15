@@ -5,7 +5,7 @@ services:
       APP_PORT: "8080"
       PROXY_AUTH_ADD: "true"
   server:
-    image: ghcr.io/rix1337/quasarr:6.1.7@sha256:3af6167be1be96bf86fa9b803b9d9fab8816cd63a1cc2839433b32e1da23bb48
+    image: ghcr.io/rix1337/quasarr:7.0.0@sha256:755d6b2c5221d19e6ea1a65a423f509c444b419b7705066b860c139b9d791e35
     # Quasarr 6.1.6 opens its authenticated first-run form before creating a key.
     # Patch only that release, inside the disposable container filesystem.
     entrypoint:
