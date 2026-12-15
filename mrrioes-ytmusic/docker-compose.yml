@@ -1,0 +1,35 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: server
+      APP_PORT: "8080"
+      PROXY_AUTH_ADD: "true"
+  server:
+    image: python:latest
+    user: "1000:1000"
+    restart: unless-stopped
+    command: ["python", "-IB", "/opt/ui/web.py"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ${APP_DATA_DIR}/ui:/opt/ui:ro
+      - status:/status:ro
+      - commands:/commands
+  worker:
+    image: python:latest
+    restart: unless-stopped
+    command: ["python", "-IB", "/opt/worker.py"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ${APP_DATA_DIR}/worker.py:/opt/worker.py:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+      - state:/state
+      - status:/status
+      - commands:/commands
+volumes:
+  state:
+  status:
+  commands:
