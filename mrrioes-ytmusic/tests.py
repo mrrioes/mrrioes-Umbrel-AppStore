@@ -69,6 +69,77 @@ class Tests(unittest.TestCase):
             f.writestr('repo/ytmusic_free/../../oops','x')
         with self.assertRaises(ValueError):
             w.archive(result.getvalue(),'v1','stage')
+    def test_shared_folder_and_private_service(self):
+        ma=dict(Id='a',Mounts=[dict(Type='bind',Source='/store/downloads',Destination='/media')])
+        dt=dict(Id='d',Image='ghcr.io/henriquesebastiao/downtify:3.15.0',
+                Labels={'com.docker.compose.project':'downtify','com.docker.compose.service':'downtify'},
+                Mounts=[dict(Type='bind',Source='/store/downloads/downtify',Destination='/downloads')],
+                NetworkSettings={'Networks':{'umbrel':{'IPAddress':'172.20.2.3'}}})
+        with patch.object(w,'docker',return_value=[ma,dt]):
+            self.assertEqual(w.endpoint('a')[0],'172.20.2.3')
+            dt['Mounts'][0]['Source']='/other'
+            self.assertFalse(w.endpoint('a')[0])
+
+    def test_independent_providers_and_address_rotation(self):
+        s=self.state
+        with patch.object(w,'target',return_value='ma'), patch.object(w,'installed') as version, \
+                patch.object(w,'endpoint',return_value=('172.20.1.3','ready')) as ip, \
+                patch.object(w,'change') as change, patch.object(w,'refresh_address') as refresh, \
+                patch.object(w,'docker') as docker:
+            version.side_effect=[w.FIRST[0],'',w.FIRST[0],w.DT_VERSION,w.FIRST[0],w.DT_VERSION]
+            w.tick(s,'dt-install')
+            change.assert_called_once_with('ma',(w.DT_VERSION,w.DT_SHA),w.DT,'172.20.1.3')
+            ip.return_value=('172.20.1.9','ready')
+            w.tick(s,None)
+            refresh.assert_called_once_with('ma','172.20.1.9')
+            self.assertEqual(docker.call_count,1)
+            w.tick(s,'dt-remove')
+            change.assert_called_with('ma',None,w.DT)
+            self.assertFalse(s['dt']['enabled'])
+            self.assertEqual(s['version'],w.FIRST[0])
+            self.assertTrue(s['enabled'])
+
+    def test_rebuild_once_and_preserve_foreign(self):
+        s=self.state
+        with patch.object(w,'target',return_value='ma'), patch.object(w,'installed') as version, \
+                patch.object(w,'endpoint',return_value=('172.20.1.3','ready')), \
+                patch.object(w,'change') as change, patch.object(w,'docker') as docker:
+            version.side_effect=['','',w.FIRST[0],'foreign']
+            w.tick(s,'dt-install')
+            self.assertEqual(change.call_count,2)
+            docker.assert_called_once_with('POST','/containers/ma/restart?t=20')
+            w.tick(s,'dt-remove')
+            self.assertEqual(change.call_count,2)
+            self.assertEqual(s['dt']['version'],'foreign')
+
+    def test_real_downtify_source(self):
+        # Optional integration fixture: provide a checkout of DT_SHA via the environment.
+        if not os.environ.get('DOWNTIFY_FIXTURE'):
+            self.skipTest('Set DOWNTIFY_FIXTURE to a provider checkout')
+        buf=io.BytesIO()
+        with zipfile.ZipFile(buf,'w') as archive:
+            for name in ('__init__.py','manifest.json','client.py'):
+                archive.write(Path(os.environ['DOWNTIFY_FIXTURE'])/name,'repo/'+name)
+        data=w.archive(buf.getvalue(),w.DT_VERSION,'stage',w.DT,'172.20.1.3')
+        with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+            archive.extractall(self.root,filter='data')
+        import ast
+        folder=self.root/'stage'
+        for file in folder.glob('*.py'):
+            compile(file.read_bytes(),file.name,'exec')
+        tree=ast.parse((folder/'client.py').read_bytes())
+        cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='DowntifyClient')
+        cls.body=[n for n in cls.body if getattr(n,'name','') in ('__init__','_base_url')]
+        env={'__file__':str(folder/'client.py'),'DowntifyError':RuntimeError}
+        exec('from __future__ import annotations\n'+ast.unparse(cls),env)
+        client=env['DowntifyClient'](None,'http://downtify:8000')
+        self.assertEqual(client._base_url,'http://172.20.1.3:8000')
+        (folder/'.umbrel-ip').write_text('172.21.1.7')
+        self.assertEqual(client._base_url,'http://172.21.1.7:8000')
+        (folder/'.umbrel-ip').write_text('')
+        with self.assertRaises(RuntimeError):
+            _=client._base_url
+
     def test_ui(self):
         web.QUEUE=self.root
         server=web.ThreadingHTTPServer(('127.0.0.1',0),web.UI)

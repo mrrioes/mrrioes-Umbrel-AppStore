@@ -1,14 +1,20 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>YouTube Music Free</title>
+<title>Music Assistant Extensions</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;max-width:810px;padding:7vh 20px;background:#101117;color:#f6f7fc;font:16px/1.5 system-ui}h1{font-size:clamp(23px,5vw,36px);letter-spacing:-.04em;margin:6px 0 24px}small,dt,pre{color:#b6bbcb}section{background:#1b1e29;border:1px solid #333744;padding:22px;border-radius:20px;margin:18px 0}dl,nav{display:flex;flex-wrap:wrap;gap:12px}dl div{flex:1;min-width:145px}dd{margin:4px 0;font-weight:650}button{background:#323747;font:inherit;color:white;border:0;border-radius:10px;padding:10px 15px;cursor:pointer}button:first-child{background:#b91d46}button:last-child{color:#ffb1bc}button:disabled{opacity:.5}pre{white-space:pre-wrap;font-size:13px}b{color:#ff7094}output{color:#73e8ce}summary{cursor:pointer}
+*{box-sizing:border-box}body{margin:auto;max-width:810px;padding:7vh 20px;background:#101117;color:#f6f7fc;font:16px/1.5 system-ui}h1{font-size:clamp(23px,5vw,36px);letter-spacing:-.04em;margin:6px 0 24px}small,dt,pre{color:#b6bbcb}section{background:#1b1e29;border:1px solid #333744;padding:22px;border-radius:20px;margin:18px 0}dl,nav{display:flex;flex-wrap:wrap;gap:12px}dl div{flex:1;min-width:145px}dd{margin:4px 0;font-weight:650}button{background:#323747;font:inherit;color:white;border:0;border-radius:10px;padding:10px 15px;cursor:pointer}button:first-child{background:#b91d46}button:last-child{color:#ffb1bc}button:disabled{opacity:.5}pre{white-space:pre-wrap;font-size:13px}b{color:#ff7094}output{color:#73e8ce}summary{cursor:pointer}h2{margin:2px 0 12px;letter-spacing:-.03em}section:nth-of-type(2) button:first-child{background:#087567}section:nth-of-type(2) strong{color:#86e2cf}nav button{font-size:15px}pre{line-height:1.75}
 </style>
-<small>MUSIC ASSISTANT &nbsp; / &nbsp; MUSIKQUELLE</small><h1><b>♫</b> YouTube Music Free</h1>
-<section><strong id="msg">Dienst startet …</strong>
+<small>UMBREL &nbsp; / &nbsp; MUSIKQUELLEN</small><h1><b>♫</b> Music Assistant Extensions</h1>
+<section><small>STREAMING</small><h2>YouTube Music Free</h2><strong id="msg">Dienst startet …</strong>
 <dl><div><dt>MA-Container</dt><dd id="ma">–</dd></div><div><dt>Installiert</dt><dd id="ver">–</dd></div><div><dt>Letztes Release</dt><dd id="latest">–</dd></div></dl>
 <nav><button id="install">Installieren</button><button id="update" hidden>Aktualisieren</button><button id="check">Updates prüfen</button><button id="remove">Entfernen</button></nav>
-<p><output id="result"></output></p><small id="info"></small></section>
-<p>Öffne Music Assistant und wähle <strong>Einstellungen → Musikquellen → Hinzufügen → YouTube Music (Free)</strong>. Für die Wiedergabe kannst du die Anmeldung überspringen.</p>
+<small id="info"></small></section>
+<section><small>LOKALE MUSIK</small><h2>Downtify</h2><strong id="dt-msg">Dienst startet …</strong>
+<dl><div><dt>Provider-Version</dt><dd id="dt-ver">–</dd></div><div><dt>Musikordner</dt><dd>/media/downtify</dd></div></dl>
+<nav><button id="dt-install" disabled>Installieren</button><button id="dt-remove" disabled>Entfernen</button></nav>
+<p><small id="dt-info"></small></p>
+<p>Nach der Installation in Music Assistant unter <strong>Einstellungen → Musikquellen → Hinzufügen → Downtify</strong> die Vorgaben übernehmen. Die Kachel ermittelt die Adresse von Downtify automatisch.</p>
+<small>Schon beim Abspielen über Downtify können Dateien eines ganzen Albums gespeichert werden. Zum Probehören YouTube Music Free auswählen. Beim Entfernen der Erweiterung bleiben die Musikdateien erhalten.</small></section>
+<p><output id="result" aria-live="polite"></output></p>
 <details open><summary>Protokoll</summary><pre id="log"></pre></details>
 <script nonce="TOKEN_VALUE">
 const el=id=>document.getElementById(id);
@@ -16,6 +22,15 @@ async function refresh(){
 try{
 const s=await (await fetch('/status')).json();
 if(!s.time)return;
+if(s.dt){
+const d=s.dt;
+el('dt-msg').textContent=s.stale?'Keine aktuelle Meldung vom Dienst':d.message;
+el('dt-ver').textContent=d.version||'–';
+el('dt-install').textContent=d.version?'Neu installieren':'Installieren';
+el('dt-install').disabled=s.stale||!s.connected||d.version==='foreign';
+el('dt-remove').disabled=s.stale||!d.enabled;
+el('dt-info').textContent='Automatische Wiederherstellung '+(d.enabled?'aktiv':'aus')+(d.available?' · Neuer Stand auf GitHub, Prüfung vor dem nächsten Kachel-Update erforderlich':'');
+}
 el('msg').textContent=s.stale?'Keine aktuelle Meldung vom Dienst':s.message;
 el('ma').textContent=s.stale?'Unbekannt':s.connected?'Verbunden':'Nicht gefunden';
 el('ver').textContent=s.version||'–';
@@ -27,7 +42,7 @@ el('log').textContent=s.log.join('\n')||'Noch keine Einträge';
 }catch{el('msg').textContent='Status nicht erreichbar'}
 }
 for(const button of document.querySelectorAll('button'))button.onclick=async()=>{
-if(button.id!=='check'&&!confirm(button.textContent+'? Music Assistant startet bei Änderungen neu. Die Wiedergabe wird unterbrochen.'))return;
+if(button.id!=='check'&&!confirm((button.id.startsWith('dt-')?'Downtify':'YouTube Music Free')+' · '+button.textContent+'? Music Assistant startet bei Änderungen neu. Die Wiedergabe wird unterbrochen.'))return;
 button.disabled=true;
 try{const r=await fetch('/'+button.id,{method:'POST',headers:{'X-Action-Key':'TOKEN_VALUE'}});
 el('result').textContent=r.ok?'Auftrag vorgemerkt. Siehe Protokoll.':'Auftrag fehlgeschlagen. Seite neu laden.'}
