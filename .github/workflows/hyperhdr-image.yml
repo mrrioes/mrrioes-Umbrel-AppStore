@@ -138,8 +138,12 @@ jobs:
             echo '::error::The image is built and tested, but not anonymously pullable. Check public visibility of the umbrel-hyperhdr GHCR package. The Umbrel Store was not changed.'
             exit 1
           fi
-          docker pull --platform linux/amd64 "$IMAGE@$digest"
-          docker pull --platform linux/arm64 "$IMAGE@$digest"
+          # Pull the individual digests through fresh local references; the
+          # same index reference can be cached as the first architecture.
+          docker pull --platform linux/amd64 "$IMAGE@$amd"
+          docker pull --platform linux/arm64 "$IMAGE@$arm"
+          test "$(docker image inspect -f '{{.Architecture}}' "$IMAGE@$amd")" = amd64
+          test "$(docker image inspect -f '{{.Architecture}}' "$IMAGE@$arm")" = arm64
           printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
 
   offer-in-umbrel:
