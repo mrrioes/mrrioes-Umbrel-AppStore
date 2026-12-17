@@ -23,6 +23,12 @@ trap cleanup EXIT
 docker run --name "$name" --detach --privileged --hostname umbrel   --publish 127.0.0.1:18090:18090 --publish 127.0.0.1:18091:18091   --volume "$name-data:/data" "$image" /sbin/init
 u() { docker exec "$name" "$@"; }
 cli() { u umbreld client "$@"; }
+registry() {
+  # The Node CLI exits after printing. Redirect inside Umbrel to a regular
+  # file so large registry output is not truncated by its async stdout pipe.
+  u sh -ec 'umbreld client appStore.registry.query >/tmp/lab-hyperhdr-registry.json'
+  u cat /tmp/lab-hyperhdr-registry.json
+}
 ready() {
   for i in $(seq 1 50); do
     if cli apps.state.query --appId "$app" 2>/dev/null | grep -qw ready; then return; fi
@@ -38,7 +44,7 @@ store=''
 boot_ready=false
 for i in $(seq 1 60); do
   store=$(u sh -c 'find /home/umbrel/umbrel/app-stores -mindepth 1 -maxdepth 1 -type d -name "getumbrel-umbrel-apps-github-*" -print -quit' 2>/dev/null || true)
-  if [ -n "$store" ] && cli appStore.registry.query >/tmp/native-registry.json 2>/dev/null; then boot_ready=true; break; fi
+  if [ -n "$store" ] && registry >/tmp/native-registry.json 2>/dev/null; then boot_ready=true; break; fi
   sleep 3
 done
 test -n "$store" && test "$boot_ready" = true || { echo "::error::Umbrel registry did not become ready"; exit 1; }
@@ -56,7 +62,7 @@ stage_version() {
   phase="stage-$version-file-ownership"
   u chown 1000:1000 "$destination/docker-compose.yml" "$destination/umbrel-app.yml"
   phase="stage-$version-registry-rpc"
-  if ! cli appStore.registry.query >/tmp/native-registry.json 2>/tmp/native-registry.stderr; then
+  if ! registry >/tmp/native-registry.json 2>/tmp/native-registry.stderr; then
     echo "::error::Registry RPC failed: $(head -2 /tmp/native-registry.stderr | tr '\n' ' ' | cut -c1-240)"
     exit 1
   fi
@@ -68,7 +74,7 @@ src = Path("/tmp/native-registry.json").read_text()
 try:
     registry=json.loads(src)
 except (TypeError, ValueError) as e:
-    print(f"::error::Invalid registry JSON: {type(e).__name__}; length={len(src)}")
+    print(f"::error::Invalid registry JSON: {e.msg}; position={e.pos}; length={len(src)}")
     raise SystemExit(1)
 def walk(x):
     if isinstance(x,dict):
