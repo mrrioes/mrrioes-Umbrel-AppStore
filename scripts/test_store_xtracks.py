@@ -1,4 +1,5 @@
 import json
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -36,6 +37,18 @@ class DockerHubReleaseTests(unittest.TestCase):
     def test_unexpected_publisher_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "release source"):
             updater.candidate(dict(POLICY, upstream="untrusted/project"), OLD)
+
+    @patch.object(updater, "dockerhub_release", return_value=("0.14.0", NEW_DIGEST))
+    @patch.object(updater, "image_digest", return_value=NEW_DIGEST)
+    @patch.object(updater, "run")
+    def test_incompatible_recorder_patch_blocks_update(self, run, _digest, _release):
+        index = json.dumps({"manifests": [
+            {"platform": {"os": "linux", "architecture": "amd64"}},
+            {"platform": {"os": "linux", "architecture": "arm64"}},
+        ]})
+        run.side_effect = [index, subprocess.CalledProcessError(1, 'docker')]
+        with self.assertRaises(subprocess.CalledProcessError):
+            updater.candidate(POLICY, OLD)
 
 
 if __name__ == "__main__":

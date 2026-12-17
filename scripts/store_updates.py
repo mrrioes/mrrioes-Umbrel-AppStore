@@ -233,6 +233,10 @@ def candidate(policy, current):
                      for m in index.get("manifests", [])}
         if not PLATFORMS <= platforms:
             raise ValueError("Required amd64/arm64 image platforms missing")
+        patch = Path('mrrioes-xtracks/patch-recording.cjs').resolve()
+        run('docker', 'run', '--rm', '--network', 'none', '--entrypoint', 'node',
+            '--mount', f'type=bind,src={patch},dst=/opt/umbrel/patch-recording.cjs,readonly',
+            f'{image}@{digest}', '/opt/umbrel/patch-recording.cjs', '--check')
         return f"{new_tag}@{digest}", new_tag
     if channel == "official-caddy-alpine":
         if (upstream, image) != ("docker-library/official-images", "docker.io/library/caddy"):

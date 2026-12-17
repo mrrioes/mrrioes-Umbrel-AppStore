@@ -21,11 +21,16 @@ Schnitt und Tags vor der Übernahme in Jellyfin oder Music Assistant prüfen:
 Senderkennungen können als Titel gespeichert werden und Übergänge ungenau sein.
 Der Ripper kodiert Aufnahmen erneut als MP3 mit 192 kbit/s.
 
+Das Paket korrigiert beim Containerstart einen Fehler in X-Tracks 0.13.0:
+Der Track Ripper legt zunächst den Sender an, wie es die normale Aufnahme tut.
+Die Änderung erfolgt nur im Container; Daten und Original-Image bleiben erhalten.
+
 ## Updates
 
 Der Store überprüft nummerierte Versionen des offiziellen Docker-Hub-Images
 `cloudwerxlabs/x-tracks`. Ein Update pinnt dessen Index-Digest, prüft die
-Plattformen amd64 und arm64 und erhöht die Umbrel-Paketversion. Die Herkunft
+Plattformen amd64 und arm64, prüft die Kompatibilität der Track-Ripper-Korrektur
+und erhöht die Umbrel-Paketversion. Die Herkunft
 wird dabei über das Docker-Hub-Konto geprüft; ein öffentlicher Upstream-Git-Tag
 oder reproduzierbarer Quellcode wurde für diese Anwendung nicht verifiziert.
 Umbrel zeigt freigegebene Paketupdates an; die Installation wird dort gestartet.

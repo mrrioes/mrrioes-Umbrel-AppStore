@@ -19,6 +19,9 @@ services:
     image: docker.io/cloudwerxlabs/x-tracks:0.13.0@sha256:6b8b4f0d065849271755b875a23dc7ec2e87fc82eb144dbaa91ed3fb9a4f302f
     init: true
     restart: unless-stopped
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - node /opt/umbrel/patch-recording.cjs && exec node /app/server/dist/index.js
     depends_on:
       prepare:
         condition: service_completed_successfully
@@ -30,5 +33,6 @@ services:
     volumes:
       - ${APP_DATA_ROOT}/state:/app/data
       - ${APP_DATA_ROOT}/media:/app/media
+      - ${APP_DATA_DIR}/patch-recording.cjs:/opt/umbrel/patch-recording.cjs:ro
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
