@@ -70,5 +70,13 @@
       "server",
       "setup"
     ]
+  },
+  "mrrioes-hyperhdr": {
+    "upstream": "awawa-dev/HyperHDR",
+    "image": "docker.io/nocturno/hyper-hdr",
+    "channel": "watch-latest",
+    "services": [
+      "web"
+    ]
   }
 }

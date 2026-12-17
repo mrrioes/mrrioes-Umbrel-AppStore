@@ -1,0 +1,12 @@
+services:
+  web:
+    image: docker.io/nocturno/hyper-hdr:latest@sha256:ea798b233327201ae49a8e002acb2c66284ae471fdf08bcf47f6d1bd0aea1c5b
+    restart: on-failure
+    environment:
+      TZ: UTC
+      PUID: '1000'
+      PGID: '1000'
+    volumes:
+      - ${APP_DATA_DIR}/data:/config
+    ports:
+      - '18090:8090'

@@ -1,9 +1,11 @@
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from store_updates import PREFIX, buildkit_revision, provenance, release_tag, update, version
+from store_updates import PREFIX, buildkit_revision, candidate, provenance, release_tag, update, version
 
 
 def release(tag, *, draft=False, prerelease=False):
@@ -57,6 +59,17 @@ class PolicyTests(unittest.TestCase):
         del attestations["linux/arm64"]
         with self.assertRaises(ValueError):
             buildkit_revision(platforms, attestations, "OHF-Voice/wyoming-piper")
+
+    def test_watch_latest_detects_new_digest_without_rewriting(self):
+        image = "docker.io/nocturno/hyper-hdr"
+        old, new = ("sha256:" + digit * 64 for digit in "ab")
+        policy = {"upstream": "awawa-dev/HyperHDR", "image": image, "channel": "watch-latest"}
+        for digest in (old, new):
+            log = StringIO()
+            with patch("store_updates.image_digest", return_value=digest) as inspect, redirect_stdout(log):
+                self.assertIsNone(candidate(policy, "latest@" + old))
+                inspect.assert_called_once_with(image + ":latest")
+            self.assertEqual("review before updating" in log.getvalue(), digest != old)
 
     def test_update_coupled_services_and_reject_disagreement(self):
         image = "ghcr.io/owner/app"

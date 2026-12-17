@@ -1,0 +1,24 @@
+manifestVersion: '1.1'
+id: mrrioes-hyperhdr
+name: HyperHDR
+tagline: Ambientebeleuchtung für TV und Monitor
+category: automation
+version: '0.1.0'
+description: >-
+  HyperHDR mit separatem Web- und WebSocket-Port 18090.
+  Verwendet das unveränderte Docker-Image nocturno/hyper-hdr.
+  Der Port 8098 bleibt anderen Apps vorbehalten.
+developer: awawa-dev
+website: https://www.hyperhdr.eu/
+repo: https://github.com/awawa-dev/HyperHDR
+support: https://github.com/awawa-dev/HyperHDR/discussions
+icon: https://raw.githubusercontent.com/mrrioes/mrrioes-Umbrel-AppStore/main/mrrioes-hyperhdr/icon.svg
+port: 18090
+path: ''
+dependencies: []
+gallery: []
+releaseNotes: 'Erstveröffentlichung mit HyperHDR 21.0.0.0 und separatem Web-Port.'
+defaultUsername: ''
+defaultPassword: ''
+storage:
+  dataRoot: data

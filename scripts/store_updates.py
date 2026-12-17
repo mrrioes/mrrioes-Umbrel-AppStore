@@ -232,6 +232,13 @@ def candidate(policy, current):
                                f"{image}@{digest}", "--raw"))
         caddy_platforms(index, target, revision, directory)
         return f"{target}@{digest}", target.removesuffix("-alpine")
+    if channel == "watch-latest":
+        if tag != "latest":
+            raise ValueError("Unexpected watch-only tag")
+        digest = image_digest(image + ":latest")
+        if digest != old_digest:
+            print(f"::warning::{image}:latest changed to {digest}; review before updating the package.")
+        return None
     if channel == "rolling":
         if tag != "latest":
             raise ValueError("Unexpected rolling tag")
