@@ -3,9 +3,9 @@ id: mrrioes-hyperhdr
 name: HyperHDR
 tagline: Ambientebeleuchtung für TV und Monitor
 category: automation
-version: '0.1.4'
+version: '0.1.5'
 description: >-
-  HyperHDR mit Browserzugang auf 18090 und separater HTTPS-Kachel auf 18091.
+  HyperHDR mit direktem Web- und WebSocket-Zugang auf Port 18090.
   Verwendet unveränderte offizielle HyperHDR-Linux-Pakete in einem Store-Container.
   Der Port 8098 bleibt anderen Apps vorbehalten.
 developer: awawa-dev
@@ -13,11 +13,11 @@ website: https://www.hyperhdr.eu/
 repo: https://github.com/awawa-dev/HyperHDR
 support: https://github.com/awawa-dev/HyperHDR/discussions
 icon: https://raw.githubusercontent.com/awawa-dev/HyperHDR/v21.0.0.0/resources/icons/hyperhdr-icon-256px.png
-port: 18091
+port: 18090
 path: ''
 dependencies: []
 gallery: []
-releaseNotes: 'HyperHDR 22.0.0.0 aus offiziellen Linux-Paketen; Umbrel-HTTPS-Kachel auf 18091, direkter Browserzugang auf 18090 unverändert.'
+releaseNotes: 'HyperHDR 22.0.0.0 aus offiziellen Linux-Paketen; stellt den stabilen Zugangsweg auf Port 18090 ohne Testdienst wieder her.'
 defaultUsername: ''
 defaultPassword: ''
 storage:
