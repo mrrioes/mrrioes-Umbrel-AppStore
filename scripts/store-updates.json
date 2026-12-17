@@ -70,11 +70,5 @@
       "server",
       "setup"
     ]
-  },
-  "mrrioes-xtracks": {
-    "upstream": "cloudwerxlabs/x-tracks",
-    "image": "docker.io/cloudwerxlabs/x-tracks",
-    "channel": "dockerhub-release",
-    "services": ["prepare", "server"]
   }
 }
