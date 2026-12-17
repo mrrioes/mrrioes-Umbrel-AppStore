@@ -47,11 +47,14 @@ active="/home/umbrel/umbrel/app-data/$app"
 fixture="$(pwd)/scripts/hyperhdr-ios-native"
 stage_version() {
   local manifest=$1 compose=$2 version=$3
-  phase="stage-$version-copy"
-  u mkdir -p "$destination"
-  docker cp "$compose" "$name:$destination/docker-compose.yml"
-  docker cp "$manifest" "$name:$destination/umbrel-app.yml"
-  u chown -R 1000:1000 "$destination"
+  phase="stage-$version-staging-directory"
+  u install -d -o 1000 -g 1000 "$destination"
+  phase="stage-$version-stream-compose"
+  docker exec -i "$name" sh -ec 'cat > "$1"' sh "$destination/docker-compose.yml" <"$compose"
+  phase="stage-$version-stream-manifest"
+  docker exec -i "$name" sh -ec 'cat > "$1"' sh "$destination/umbrel-app.yml" <"$manifest"
+  phase="stage-$version-file-ownership"
+  u chown 1000:1000 "$destination/docker-compose.yml" "$destination/umbrel-app.yml"
   phase="stage-$version-registry"
   cli appStore.registry.query >/tmp/native-registry.json
   jq -e --arg id "$app" --arg v "$version" '[.. | objects | select(.id==$id and .version==$v)] | length==1' /tmp/native-registry.json
@@ -84,7 +87,7 @@ u test -d "$active/Tile.Nginx.conf"
 u test -s "$active/data/db/hyperhdr.db"
 u grep -qx disposable-web-config-state "$active/data/lab-marker"
 phase=trusted-https-and-direct-websocket
-docker cp "$name:/home/umbrel/umbrel/lan-ingress/ca.pem" ./test-cert.pem
+u cat /home/umbrel/umbrel/lan-ingress/ca.pem >test-cert.pem
 direct
 tile
 phase=optional-tile-outage-and-restart
