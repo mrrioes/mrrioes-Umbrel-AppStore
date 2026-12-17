@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs only on a fresh GitHub-hosted runner, never a self-hosted or live Umbrel.
 set -euo pipefail
-test "${GITHUB_ACTIONS:-}" = true && test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+[[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 78
+phase=umbrel-container-start
 app=mrrioes-hyperhdr
 name=hyperhdr-native-ci
 image=ghcr.io/getumbrel/umbrelos:2.1.0@sha256:ce968a0877d49e58ad3fc87fa9d4ce38ad7930cc4957c635c7f28046419b1a47
@@ -9,6 +10,7 @@ docker volume create "$name-data" >/dev/null
 cleanup() {
   result=$?
   if [ "$result" != 0 ]; then
+    echo "::error::Native Umbrel lab failed during $phase (exit $result)"
     docker logs --tail 80 "$name" || true
     docker exec "$name" systemctl --failed --no-pager || true
     docker exec "$name" journalctl -u umbreld -u docker --no-pager -n 100 || true
@@ -30,6 +32,7 @@ ready() {
   cli apps.logs.query --appId "$app" || true
   return 1
 }
+phase=umbrel-bootstrap-and-store
 echo 'Boot Umbrel and wait for its default store'
 store=''
 for i in $(seq 1 60); do
@@ -58,6 +61,7 @@ tile() {
   curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --max-time 10 --cacert test-cert.pem --resolve umbrel.local:18091:127.0.0.1 https://umbrel.local:18091/hyperhdr_heart_beat >/dev/null
   python3 "$fixture/probe.py" 18091 https standard 101
 }
+phase=baseline-native-install
 stage_version "$fixture/previous-manifest.yml" "$fixture/previous-compose.yml" 0.1.5
 cli apps.install.mutate --appId "$app"
 ready
@@ -65,6 +69,7 @@ direct
 u test -s "$active/data/db/hyperhdr.db"
 u mkdir -p "$active/Tile.Nginx.conf"
 u sh -ec 'printf "disposable-web-config-state\n" > "$1/data/lab-marker"' sh "$active"
+phase=candidate-native-update
 stage_version mrrioes-hyperhdr/umbrel-app.yml mrrioes-hyperhdr/docker-compose.yml 0.1.6
 cli apps.update.mutate --appId "$app"
 ready
@@ -72,9 +77,11 @@ u grep -F '0.1.6' "$active/umbrel-app.yml"
 u test -d "$active/Tile.Nginx.conf"
 u test -s "$active/data/db/hyperhdr.db"
 u grep -qx disposable-web-config-state "$active/data/lab-marker"
+phase=trusted-https-and-direct-websocket
 docker cp "$name:/home/umbrel/umbrel/lan-ingress/ca.pem" ./test-cert.pem
 direct
 tile
+phase=optional-tile-outage-and-restart
 # An optional tile outage must not take the existing web service down.
 tile_id=$(u docker ps -q --filter "label=com.docker.compose.project=$app" --filter "label=com.docker.compose.service=tile")
 test -n "$tile_id"
@@ -84,6 +91,7 @@ cli apps.restart.mutate --appId "$app"
 ready
 direct
 tile
+phase=native-rollback
 sed "s/version: '0.1.5'/version: '0.1.7'/" "$fixture/previous-manifest.yml" >/tmp/native-rollback.yml
 stage_version /tmp/native-rollback.yml "$fixture/previous-compose.yml" 0.1.7
 cli apps.update.mutate --appId "$app"
