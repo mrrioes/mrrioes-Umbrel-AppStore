@@ -1,6 +1,14 @@
 services:
+  app_proxy:
+    environment:
+      APP_HOST: mrrioes-hyperhdr_web_1
+      APP_PORT: 8090
+      PROXY_AUTH_ADD: 'false'
   web:
-    image: docker.io/nocturno/hyper-hdr:latest@sha256:ea798b233327201ae49a8e002acb2c66284ae471fdf08bcf47f6d1bd0aea1c5b
+    image: ghcr.io/mrrioes/umbrel-hyperhdr:latest@sha256:90bd977f7e2a7e30b9c7d5d94f2a0769e652480200c70500a74dcf0e5585f340
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]
+    security_opt: ['no-new-privileges:true']
     restart: on-failure
     environment:
       TZ: UTC
@@ -8,5 +16,3 @@ services:
       PGID: '1000'
     volumes:
       - ${APP_DATA_DIR}/data:/config
-    ports:
-      - '18090:8090'

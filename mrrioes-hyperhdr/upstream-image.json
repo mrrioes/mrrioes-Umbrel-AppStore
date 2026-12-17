@@ -1,0 +1,15 @@
+{
+  "version": "22.0.0.0",
+  "tag": "v22.0.0.0",
+  "assets": {
+    "amd64": {
+      "sha256": "973ae9a3737e1b53c933bd98a452800e9abb8e4c222ff271b25d077fd7a9b753",
+      "url": "https://github.com/awawa-dev/HyperHDR/releases/download/v22.0.0.0/HyperHDR-22.0.0.trixie-x86_64.deb"
+    },
+    "arm64": {
+      "sha256": "112e8673cde0ae5871c230ddec3371ea61963c762e919f25ecb18db0d091782e",
+      "url": "https://github.com/awawa-dev/HyperHDR/releases/download/v22.0.0.0/HyperHDR-22.0.0.trixie-aarch64.deb"
+    }
+  },
+  "image": "ghcr.io/mrrioes/umbrel-hyperhdr@sha256:90bd977f7e2a7e30b9c7d5d94f2a0769e652480200c70500a74dcf0e5585f340"
+}

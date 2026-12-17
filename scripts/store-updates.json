@@ -73,8 +73,8 @@
   },
   "mrrioes-hyperhdr": {
     "upstream": "awawa-dev/HyperHDR",
-    "image": "docker.io/nocturno/hyper-hdr",
-    "channel": "watch-latest",
+    "image": "ghcr.io/mrrioes/umbrel-hyperhdr",
+    "channel": "managed-hyperhdr",
     "services": [
       "web"
     ]
