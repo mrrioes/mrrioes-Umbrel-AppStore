@@ -79,7 +79,7 @@ jobs:
             --label "org.opencontainers.image.version=$version" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             -t "$candidate" scripts/hyperhdr
-          previous=$(sed -nE 's/^[[:space:]]*image:[[:space:]]*((docker.io/nocturno/hyper-hdr|ghcr.io/mrrioes/umbrel-hyperhdr):latest@sha256:[0-9a-f]{64})$/\1/p' mrrioes-hyperhdr/docker-compose.yml)
+          previous=$(sed -nE 's#^[[:space:]]*image:[[:space:]]*((docker.io/nocturno/hyper-hdr|ghcr.io/mrrioes/umbrel-hyperhdr):latest@sha256:[0-9a-f]{64})$#\1#p' mrrioes-hyperhdr/docker-compose.yml)
           test -n "$previous"
           HYPERHDR_EXPECTED_VERSION="$version" HYPERHDR_PREVIOUS_IMAGE="$previous" \
             bash scripts/hyperhdr/smoke.sh "$candidate"

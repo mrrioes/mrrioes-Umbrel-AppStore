@@ -9,6 +9,7 @@ docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-n
   --entrypoint python3 "$image" -B - <<'PY'
 import asyncio
 import importlib.util
+import os
 import runpy
 import sys
 import tempfile
@@ -65,7 +66,12 @@ async def check_transport(path):
 
 
 with tempfile.TemporaryDirectory() as directory:
-    asyncio.run(check_transport(Path(directory) / 'backend.sock'))
+    original_umask = os.umask(0o077)
+    try:
+        # The real host transport sets a process-wide socket umask.
+        asyncio.run(check_transport(Path(directory) / 'backend.sock'))
+    finally:
+        os.umask(original_umask)
 
 tests = runpy.run_path('/tests/test_relay.py')
 suite = unittest.defaultTestLoader.loadTestsFromTestCase(tests['RelayTest'])
