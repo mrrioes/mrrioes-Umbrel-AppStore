@@ -81,6 +81,7 @@ if [[ -n ${HYPERHDR_PREVIOUS_IMAGE:-} ]]; then
   container=$(docker run -d -e PUID=1000 -e PGID=1000 \
     -v "$config:/config" -p 127.0.0.1::8090 "$HYPERHDR_PREVIOUS_IMAGE")
   wait_ready
+  docker exec "$container" stat -c '%u:%g %a %n' /config /config/db /config/db/hyperhdr.db
   docker exec --user 1000:1000 "$container" sh -ec '
     test -s /config/db/hyperhdr.db
     printf preserved >/config/.upgrade-smoke
