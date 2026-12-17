@@ -55,9 +55,34 @@ stage_version() {
   docker exec -i "$name" sh -ec 'cat > "$1"' sh "$destination/umbrel-app.yml" <"$manifest"
   phase="stage-$version-file-ownership"
   u chown 1000:1000 "$destination/docker-compose.yml" "$destination/umbrel-app.yml"
-  phase="stage-$version-registry"
-  cli appStore.registry.query >/tmp/native-registry.json
-  jq -e --arg id "$app" --arg v "$version" '[.. | objects | select(.id==$id and .version==$v)] | length==1' /tmp/native-registry.json
+  phase="stage-$version-registry-rpc"
+  if ! cli appStore.registry.query >/tmp/native-registry.json 2>/tmp/native-registry.stderr; then
+    echo "::error::Registry RPC failed: $(head -2 /tmp/native-registry.stderr | tr '\n' ' ' | cut -c1-240)"
+    exit 1
+  fi
+  phase="stage-$version-registry-parse"
+  python3 - "$app" "$version" <<'PY'
+import json, sys
+from pathlib import Path
+src = Path("/tmp/native-registry.json").read_text()
+try:
+    registry=json.loads(src)
+except (TypeError, ValueError) as e:
+    print(f"::error::Invalid registry JSON: {type(e).__name__}; length={len(src)}")
+    raise SystemExit(1)
+def walk(x):
+    if isinstance(x,dict):
+        yield x
+        for y in x.values():
+            yield from walk(y)
+    elif isinstance(x,list):
+        for y in x:
+            yield from walk(y)
+found = [x.get("version") for x in walk(registry) if x.get("id")==sys.argv[1] and "version" in x]
+if found != [sys.argv[2]]:
+    print(f"::error::Staged app version did not resolve: expected {sys.argv[2]}, found {found}")
+    raise SystemExit(1)
+PY
 }
 direct() {
   curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --max-time 10 http://127.0.0.1:18090/hyperhdr_heart_beat >/dev/null || { echo "::error::Direct HyperHDR HTTP probe failed"; return 1; }
