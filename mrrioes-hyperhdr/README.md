@@ -21,6 +21,15 @@ denselben LED-Geräten betreiben. Ein Umzug ersetzt keine Router-, Tessera- oder
 Home-Assistant-Konfiguration.
 
 Das erste Paket verwendet bitgleich das bisherige Image von Denny's
-HyperHDR 21.0.0.0. Die tägliche Store-Prüfung beobachtet das Docker-Hub-Tag
-`latest` und meldet einen neuen Digest zur Prüfung. Sie veröffentlicht kein
-unverifiziertes Image. Geprüfte Folgepakete kommen über diesen Umbrel-Store.
+HyperHDR 21.0.0.0. Der Workflow `HyperHDR upstream release` baut Folgeversionen
+aus Awawas unveränderten offiziellen Debian-Paketen für amd64 und arm64. Er
+prüft GitHub-Release-Prüfsummen und testet die App auf beiden Plattformen,
+bevor er ein Container-Image und den neuen Umbrel-Paketstand anbietet. Ein
+nicht öffentlich abrufbares Image wird nicht in den Store übernommen. So
+bleibt das laufende Paket verfügbar, bis der neue Stand geprüft ist. Die
+Installation eines angebotenen Pakets erfolgt weiterhin von Hand in Umbrel.
+
+Der Port und das persistente Datenverzeichnis bleiben beim Update gleich.
+Vor einem erstmaligen Upgrade von 21 auf 22 ist eine Sicherung der
+HyperHDR-Konfiguration sinnvoll. Ein neuer Paketstand ist keine Bestätigung
+für jede Capture-Hardware oder LED-Konfiguration.

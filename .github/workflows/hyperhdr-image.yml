@@ -1,0 +1,171 @@
+name: HyperHDR upstream release
+
+on:
+  schedule:
+    - cron: '41 7 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/hyperhdr-image.yml'
+      - 'scripts/hyperhdr/**'
+
+permissions: {}
+concurrency:
+  group: hyperhdr-image-publish
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/mrrioes/umbrel-hyperhdr
+
+jobs:
+  resolve:
+    if: github.repository == 'mrrioes/mrrioes-Umbrel-AppStore' && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    outputs:
+      build: ${{ steps.release.outputs.build }}
+      lock: ${{ steps.release.outputs.lock }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts/hyperhdr
+      - id: release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/hyperhdr/resolve.py > "$RUNNER_TEMP/hyperhdr-lock.json"
+          python3 scripts/hyperhdr/promote.py plan "$RUNNER_TEMP/hyperhdr-lock.json"
+          printf 'lock=%s\n' "$(jq -c . "$RUNNER_TEMP/hyperhdr-lock.json")" >> "$GITHUB_OUTPUT"
+
+  build-and-test:
+    needs: resolve
+    if: needs.resolve.outputs.build == 'yes'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 22
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and verify the official upstream binary
+        env:
+          RELEASE_LOCK: ${{ needs.resolve.outputs.lock }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          tag=$(jq -er '.tag' <<< "$RELEASE_LOCK")
+          url=$(jq -er --arg a "$ARCH" '.assets[$a].url' <<< "$RELEASE_LOCK")
+          sha=$(jq -er --arg a "$ARCH" '.assets[$a].sha256' <<< "$RELEASE_LOCK")
+          version=$(jq -er '.version' <<< "$RELEASE_LOCK")
+          candidate="$IMAGE:stage-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ARCH"
+          docker build --platform "linux/$ARCH" \
+            --build-arg "RELEASE_TAG=$tag" --build-arg "DEB_URL=$url" --build-arg "DEB_SHA256=$sha" \
+            --label "org.opencontainers.image.source=https://github.com/mrrioes/mrrioes-Umbrel-AppStore" \
+            --label "org.opencontainers.image.version=$version" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$candidate" scripts/hyperhdr
+          previous=$(sed -nE 's/^[[:space:]]*image:[[:space:]]*((docker.io/nocturno/hyper-hdr|ghcr.io/mrrioes/umbrel-hyperhdr):latest@sha256:[0-9a-f]{64})$/\1/p' mrrioes-hyperhdr/docker-compose.yml)
+          test -n "$previous"
+          HYPERHDR_EXPECTED_VERSION="$version" HYPERHDR_PREVIOUS_IMAGE="$previous" \
+            bash scripts/hyperhdr/smoke.sh "$candidate"
+      - name: Stage the tested platform image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:stage-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ARCH"
+
+  publish-image:
+    needs: [resolve, build-and-test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      packages: write
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+    steps:
+      - id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_LOCK: ${{ needs.resolve.outputs.lock }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          version=$(jq -er '.version | select(test("^[0-9]+([.][0-9]+){2,3}$"))' <<< "$RELEASE_LOCK")
+          digest_of() {
+            local digest
+            digest=$(docker buildx imagetools inspect "$1" | awk '/^Digest:[[:space:]]+sha256:/{print $2}')
+            [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+            printf '%s\n' "$digest"
+          }
+          amd=$(digest_of "$IMAGE:stage-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-amd64")
+          arm=$(digest_of "$IMAGE:stage-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-arm64")
+          test "$amd" != "$arm"
+          docker buildx imagetools create -t "$IMAGE:$version" "$IMAGE@$amd" "$IMAGE@$arm"
+          digest=$(digest_of "$IMAGE:$version")
+          docker buildx imagetools inspect "$IMAGE@$digest" --raw |
+            jq -e --arg amd "$amd" --arg arm "$arm" '
+              ([.manifests[] | select(.platform.os == "linux") | .platform.architecture] | sort) == ["amd64","arm64"] and
+              any(.manifests[]; .platform.architecture == "amd64" and .digest == $amd) and
+              any(.manifests[]; .platform.architecture == "arm64" and .digest == $arm)'
+          docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE@$digest"
+          test "$(digest_of "$IMAGE:latest")" = "$digest"
+          docker logout ghcr.io
+          if ! docker buildx imagetools inspect "$IMAGE@$digest" >/dev/null; then
+            echo '::error::The image is built and tested, but not anonymously pullable. Check public visibility of the umbrel-hyperhdr GHCR package. The Umbrel Store was not changed.'
+            exit 1
+          fi
+          docker pull --platform linux/amd64 "$IMAGE@$digest"
+          docker pull --platform linux/arm64 "$IMAGE@$digest"
+          printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+
+  offer-in-umbrel:
+    needs: [resolve, publish-image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Offer the tested release as a normal Umbrel update
+        env:
+          RELEASE_LOCK: ${{ needs.resolve.outputs.lock }}
+          IMAGE_DIGEST: ${{ needs.publish-image.outputs.digest }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$RELEASE_LOCK" > "$RUNNER_TEMP/hyperhdr-lock.json"
+          python3 scripts/hyperhdr/promote.py offer "$RUNNER_TEMP/hyperhdr-lock.json" "$IMAGE@$IMAGE_DIGEST"
+          git diff --check
+          git add mrrioes-hyperhdr/docker-compose.yml mrrioes-hyperhdr/umbrel-app.yml mrrioes-hyperhdr/upstream-image.json scripts/store-updates.json
+          if git diff --cached --quiet; then exit 0; fi
+          version=$(jq -er '.version' "$RUNNER_TEMP/hyperhdr-lock.json")
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Offer verified HyperHDR $version in Umbrel"
+          git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
