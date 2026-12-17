@@ -2,7 +2,7 @@ manifestVersion: '1.1'
 id: mrrioes-xtracks
 category: media
 name: X-Tracks
-version: '0.1.0'
+version: '0.1.1'
 tagline: Internetradio aufnehmen und Musik verwalten
 description: >-
   X-Tracks nimmt Internetradio auf und kann Songs anhand der mitgesendeten
@@ -17,9 +17,9 @@ port: 18590
 path: ''
 dependencies: []
 gallery: []
-releaseNotes: 'Erstversion mit X-Tracks 0.13.0 und separatem Aufnahmeordner.'
+releaseNotes: 'Umbrel zeigt das automatisch erzeugte X-Tracks-Passwort korrekt an.'
 defaultUsername: ''
-defaultPassword: ${APP_PASSWORD}
+deterministicPassword: true
 storage:
   dataRoot: data
 icon: https://raw.githubusercontent.com/mrrioes/mrrioes-Umbrel-AppStore/main/mrrioes-xtracks/icon.svg
