@@ -1,0 +1,33 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: server
+      APP_PORT: '4455'
+      PROXY_AUTH_ADD: 'true'
+  prepare:
+    image: docker.io/cloudwerxlabs/x-tracks:0.13.0@sha256:6b8b4f0d065849271755b875a23dc7ec2e87fc82eb144dbaa91ed3fb9a4f302f
+    user: '0:0'
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - mkdir -p /app/data /app/media && chown 1000:1000 /app/data /app/media
+    restart: 'no'
+    volumes:
+      - ${APP_DATA_ROOT}/state:/app/data
+      - ${APP_DATA_ROOT}/media:/app/media
+    security_opt: ['no-new-privileges:true']
+  server:
+    image: docker.io/cloudwerxlabs/x-tracks:0.13.0@sha256:6b8b4f0d065849271755b875a23dc7ec2e87fc82eb144dbaa91ed3fb9a4f302f
+    init: true
+    restart: unless-stopped
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    environment:
+      MASTER_PASSWORD: ${APP_PASSWORD:?Umbrel must supply the app password}
+      JWT_SECRET: ${APP_PASSWORD:?Umbrel must supply the app password}-xtracks-session-key
+      TZ: Europe/Berlin
+    volumes:
+      - ${APP_DATA_ROOT}/state:/app/data
+      - ${APP_DATA_ROOT}/media:/app/media
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']

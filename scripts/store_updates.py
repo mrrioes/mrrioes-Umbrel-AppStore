@@ -217,6 +217,23 @@ def caddy_platforms(index, tag, revision, directory):
 def candidate(policy, current):
     upstream, image, channel = (policy[key] for key in ("upstream", "image", "channel"))
     tag, old_digest = current.split("@")
+    if channel == "dockerhub-release":
+        if (upstream, image) != ("cloudwerxlabs/x-tracks", "docker.io/cloudwerxlabs/x-tracks"):
+            raise ValueError("Unexpected Docker Hub release source")
+        target = dockerhub_release(upstream, tag)
+        if target is None:
+            return None
+        new_tag, advertised_digest = target
+        digest = image_digest(f"{image}:{new_tag}")
+        if digest != advertised_digest:
+            raise ValueError("Docker Hub index digest changed during verification")
+        index = json.loads(run("docker", "buildx", "imagetools", "inspect",
+                               f"{image}@{digest}", "--raw"))
+        platforms = {f"{m.get('platform', {}).get('os')}/{m.get('platform', {}).get('architecture')}"
+                     for m in index.get("manifests", [])}
+        if not PLATFORMS <= platforms:
+            raise ValueError("Required amd64/arm64 image platforms missing")
+        return f"{new_tag}@{digest}", new_tag
     if channel == "official-caddy-alpine":
         if (upstream, image) != ("docker-library/official-images", "docker.io/library/caddy"):
             raise ValueError("Unexpected Caddy official image source")
@@ -272,6 +289,25 @@ def candidate(policy, current):
     if revision != source and reviewed != {"revision": revision, "digest": digest}:
         raise ValueError("Image revision differs from official release tag")
     return f"{tag}@{digest}", tag
+
+
+def dockerhub_release(upstream, current):
+    """Use numbered Docker Hub releases; never follow untrusted next URLs."""
+    version(current)
+    releases = []
+    for page in range(1, 11):
+        url = f"https://hub.docker.com/v2/repositories/{upstream}/tags?page_size=100&page={page}"
+        with build_opener(NoRedirects()).open(Request(url), timeout=30) as response:
+            data = json.load(response)
+        for item in data["results"]:
+            name, digest = item.get("name", ""), item.get("digest", "")
+            if re.fullmatch(VERSION, name) and version(name) > version(current):
+                if not re.fullmatch(DIGEST, digest):
+                    raise ValueError(f"Missing index digest for {name}")
+                releases.append((name, digest))
+        if not data.get("next"):
+            return max(releases, key=lambda item: version(item[0]), default=None)
+    raise ValueError("Docker Hub tag listing exceeds page limit")
 
 
 def update(package, policy):
