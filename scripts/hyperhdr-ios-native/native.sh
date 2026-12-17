@@ -35,27 +35,30 @@ ready() {
 phase=umbrel-bootstrap-and-store
 echo 'Boot Umbrel and wait for its default store'
 store=''
+boot_ready=false
 for i in $(seq 1 60); do
   store=$(u sh -c 'find /home/umbrel/umbrel/app-stores -mindepth 1 -maxdepth 1 -type d -name "getumbrel-umbrel-apps-github-*" -print -quit' 2>/dev/null || true)
-  if [ -n "$store" ] && cli appStore.registry.query >/tmp/native-registry.json 2>/dev/null; then break; fi
+  if [ -n "$store" ] && cli appStore.registry.query >/tmp/native-registry.json 2>/dev/null; then boot_ready=true; break; fi
   sleep 3
 done
-test -n "$store"
+test -n "$store" && test "$boot_ready" = true || { echo "::error::Umbrel registry did not become ready"; exit 1; }
 destination="$store/$app"
 active="/home/umbrel/umbrel/app-data/$app"
 fixture="$(pwd)/scripts/hyperhdr-ios-native"
 stage_version() {
   local manifest=$1 compose=$2 version=$3
+  phase="stage-$version-copy"
   u mkdir -p "$destination"
   docker cp "$compose" "$name:$destination/docker-compose.yml"
   docker cp "$manifest" "$name:$destination/umbrel-app.yml"
   u chown -R 1000:1000 "$destination"
+  phase="stage-$version-registry"
   cli appStore.registry.query >/tmp/native-registry.json
   jq -e --arg id "$app" --arg v "$version" '[.. | objects | select(.id==$id and .version==$v)] | length==1' /tmp/native-registry.json
 }
 direct() {
-  curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --max-time 10 http://127.0.0.1:18090/hyperhdr_heart_beat >/dev/null
-  python3 "$fixture/probe.py" 18090 http standard 101
+  curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --max-time 10 http://127.0.0.1:18090/hyperhdr_heart_beat >/dev/null || { echo "::error::Direct HyperHDR HTTP probe failed"; return 1; }
+  python3 "$fixture/probe.py" 18090 http standard 101 || { echo "::error::Direct HyperHDR WebSocket probe failed"; return 1; }
 }
 tile() {
   curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --max-time 10 --cacert test-cert.pem --resolve umbrel.local:18091:127.0.0.1 https://umbrel.local:18091/hyperhdr_heart_beat >/dev/null
@@ -63,8 +66,11 @@ tile() {
 }
 phase=baseline-native-install
 stage_version "$fixture/previous-manifest.yml" "$fixture/previous-compose.yml" 0.1.5
-cli apps.install.mutate --appId "$app"
+phase=baseline-native-install-rpc
+cli apps.install.mutate --appId "$app" >/tmp/install-rpc.log 2>&1 || { tail -3 /tmp/install-rpc.log | tr '\n' ' ' | cut -c1-240 | xargs -0 printf '::error::Install RPC: %s\n'; exit 1; }
+phase=baseline-native-install-ready
 ready
+phase=baseline-native-install-direct
 direct
 u test -s "$active/data/db/hyperhdr.db"
 u mkdir -p "$active/Tile.Nginx.conf"
