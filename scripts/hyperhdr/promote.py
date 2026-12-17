@@ -76,7 +76,15 @@ def offer(root, lock, image):
     marker = root / PACKAGE_ID / "upstream-image.json"
     compose_old = compose.read_text()
     manifest_old = manifest.read_text()
-    if "18090:8090" not in compose_old or not re.search(r"^port: 18090$", manifest_old, flags=re.MULTILINE):
+    ports = re.findall(r"^port: ([0-9]+)$", manifest_old, flags=re.MULTILINE)
+    has_direct = "18090:8090" in compose_old
+    has_tile = (
+        "18091:8080" in compose_old
+        and "\n  tile:\n" in compose_old
+        and "cat > /tmp/hyperhdr-tile.conf <<'NGINX'" in compose_old
+        and "Tile.Nginx.conf" not in compose_old
+    )
+    if not has_direct or (ports != ["18090"] and not (ports == ["18091"] and has_tile)):
         raise ValueError("HyperHDR Web port unexpectedly changed")
     old_names = rf"(?:{re.escape(OLD_IMAGE)}|{re.escape(IMAGE)})"
     digest = image.split("@", 1)[1]

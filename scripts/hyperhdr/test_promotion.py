@@ -52,6 +52,22 @@ class PromoteTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "downgrade"):
             promote.offer(self.root, promote.validated_lock(lock()), self.verified)
 
+    def test_preserves_native_tile_and_browser_during_next_offer(self):
+        package = Path(__file__).resolve().parents[2] / promote.PACKAGE_ID
+        original = (package / "docker-compose.yml").read_text()
+        manifest = (package / "umbrel-app.yml").read_text()
+        if "\nport: 18091\n" not in manifest:
+            self.skipTest("Direct-only recovery package")
+        self.compose.write_text(original)
+        self.manifest.write_text(manifest)
+        next_lock = promote.validated_lock(lock("30.0.0.0"))
+        self.assertTrue(promote.offer(self.root, next_lock, self.verified))
+        actual = self.compose.read_text()
+        self.assertEqual(original.splitlines()[3:], actual.splitlines()[3:])
+        self.assertEqual(actual.splitlines()[2].strip(), "image: " + self.verified.replace("@", ":latest@"))
+        self.assertIn("\nport: 18091\n", self.manifest.read_text())
+        self.assertFalse(promote.offer(self.root, next_lock, self.verified))
+
     def test_rejects_another_registry_and_bad_source(self):
         before = self.compose.read_text()
         with self.assertRaisesRegex(ValueError, "promoted image"):
