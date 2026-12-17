@@ -1,0 +1,144 @@
+name: Ankerctl companion updates
+
+on:
+  schedule:
+    - cron: '32 7 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Test both architectures without publishing
+        type: boolean
+        default: true
+  push:
+    paths:
+      - 'mrrioes-ankerctl/camera-relay/Dockerfile'
+      - 'mrrioes-ankerctl/camera-relay/relay.py'
+      - 'mrrioes-ankerctl/camera-relay/requirements.txt'
+      - 'mrrioes-ankerctl/camera-relay/test_relay.py'
+      - 'mrrioes-ankerctl/hooks/pppp-transport.py'
+      - 'scripts/anker-camera-relay/**'
+      - '.github/workflows/anker-camera-relay.yml'
+
+permissions: {}
+concurrency:
+  group: weekly-store-updates
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/mrrioes/anker-camera-relay
+  UPDATE: scripts/anker-camera-relay/update.py
+  SOURCE: mrrioes-ankerctl/camera-relay
+
+jobs:
+  plan:
+    if: github.repository == 'mrrioes/mrrioes-Umbrel-AppStore' && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.plan.outputs.changed }}
+      base: ${{ steps.plan.outputs.base }}
+      fingerprint: ${{ steps.plan.outputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: /usr/bin/python3 -m unittest discover -s scripts/anker-camera-relay
+      - id: plan
+        run: |
+          /usr/bin/python3 "$UPDATE" plan "$RUNNER_TEMP/relay"
+          jq -r '["changed=\(.changed)", "base=\(.base)", "fingerprint=\(.fingerprint)"][]' "$RUNNER_TEMP/relay/plan.json" >> "$GITHUB_OUTPUT"
+
+  candidate:
+    needs: plan
+    if: needs.plan.outputs.changed == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      ARCH: ${{ matrix.arch }}
+      EXPECTED: ${{ needs.plan.outputs.fingerprint }}
+      BASE: ${{ needs.plan.outputs.base }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and test the exact candidate
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/relay"
+          /usr/bin/python3 "$UPDATE" plan "$work"
+          test "$(jq -r .fingerprint "$work/plan.json")" = "$EXPECTED"
+          tag="$IMAGE:candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ARCH"
+          docker buildx build --platform "linux/$ARCH" --load --provenance=false --sbom=false -t "$tag" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.base.name=${BASE%@*}" \
+            --label "org.opencontainers.image.base.digest=${BASE##*@}" \
+            --label "io.mrrioes.anker-camera-relay.fingerprint=$EXPECTED" "$work"
+          scripts/anker-camera-relay/smoke.sh "$tag"
+      - name: Stage the test-passing image
+        if: needs.plan.outputs.changed == 'true' && (github.event_name != 'workflow_dispatch' || inputs.dry_run == false)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ARCH"
+
+  publish:
+    needs: [plan, candidate]
+    if: needs.plan.outputs.changed == 'true' && (github.event_name != 'workflow_dispatch' || inputs.dry_run == false)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      packages: write
+    env:
+      EXPECTED: ${{ needs.plan.outputs.fingerprint }}
+      BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify that the planned update is unchanged
+        run: |
+          work="$RUNNER_TEMP/relay"
+          /usr/bin/python3 "$UPDATE" plan "$work"
+          jq -e --arg expected "$EXPECTED" '.changed and .fingerprint == $expected' "$work/plan.json"
+      - name: Publish the index and verify public provenance before pinning
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/relay"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          digest() { docker buildx imagetools inspect --format '{{json .Manifest}}' "$1" | jq -er .digest; }
+          amd64=$(digest "$IMAGE:candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-amd64")
+          arm64=$(digest "$IMAGE:candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-arm64")
+          tag="$IMAGE:git-$GITHUB_SHA-${EXPECTED:0:12}"
+          docker buildx imagetools create --tag "$tag" "$IMAGE@$amd64" "$IMAGE@$arm64"
+          /usr/bin/python3 "$UPDATE" promote "$work/plan.json" "$(digest "$tag")" "$GITHUB_SHA" "$amd64" "$arm64"
+      - name: Smoke-test a clean install, upgrade, and rollback
+        run: bash scripts/smoke-ankerctl.sh
+      - name: Offer the tested update through Umbrel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git diff --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- mrrioes-ankerctl/docker-compose.yml mrrioes-ankerctl/umbrel-app.yml \
+            "$SOURCE/Dockerfile" "$SOURCE/requirements.txt" "$SOURCE/image-lock.json"
+          git commit -m 'Update verified Ankerctl companion image'
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$BRANCH"
