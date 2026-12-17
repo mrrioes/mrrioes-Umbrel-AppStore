@@ -1,0 +1,15 @@
+services:
+  web:
+    image: ghcr.io/mrrioes/umbrel-hyperhdr:latest@sha256:90bd977f7e2a7e30b9c7d5d94f2a0769e652480200c70500a74dcf0e5585f340
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]
+    security_opt: ['no-new-privileges:true']
+    restart: on-failure
+    environment:
+      TZ: UTC
+      PUID: '1000'
+      PGID: '1000'
+    volumes:
+      - ${APP_DATA_DIR}/data:/config
+    ports:
+      - '18090:8090'

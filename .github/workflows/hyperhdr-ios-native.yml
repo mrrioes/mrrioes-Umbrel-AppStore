@@ -1,0 +1,19 @@
+name: Isolated native HyperHDR Umbrel upgrade
+on:
+  push:
+    branches: ['lab/hyperhdr-ios']
+    paths:
+      - '.github/workflows/hyperhdr-ios-native.yml'
+      - 'scripts/hyperhdr-ios-native/**'
+      - 'mrrioes-hyperhdr/**'
+permissions:
+  contents: read
+jobs:
+  install-update-rollback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash scripts/hyperhdr-ios-native/native.sh

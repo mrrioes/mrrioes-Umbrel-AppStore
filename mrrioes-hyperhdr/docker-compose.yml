@@ -13,12 +13,54 @@ services:
       - ${APP_DATA_DIR}/data:/config
     ports:
       - '18090:8090'
+    networks:
+      default:
+        aliases:
+          - mrrioes-hyperhdr-backend
   tile:
     image: docker.io/library/nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    user: "101:101"
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     restart: on-failure
-    depends_on:
-      - web
-    volumes:
-      - ${APP_DATA_DIR}/Tile.Nginx.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
       - '18091:8080'
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        cat > /tmp/hyperhdr-tile.conf <<'NGINX'
+        pid /tmp/hyperhdr-tile.pid;
+        error_log /dev/stderr warn;
+        events { worker_connections 128; }
+        http {
+            access_log off;
+            client_body_temp_path /tmp/hyperhdr-body;
+            proxy_temp_path /tmp/hyperhdr-proxy;
+            fastcgi_temp_path /tmp/hyperhdr-fastcgi;
+            uwsgi_temp_path /tmp/hyperhdr-uwsgi;
+            scgi_temp_path /tmp/hyperhdr-scgi;
+            map $$http_upgrade $$hyperhdr_connection {
+                default upgrade;
+                '' close;
+            }
+            server {
+                listen 8080;
+                resolver 127.0.0.11 valid=10s ipv6=off;
+                set $$hyperhdr_backend mrrioes-hyperhdr-backend:8090;
+                location / {
+                    proxy_pass http://$$hyperhdr_backend;
+                    proxy_http_version 1.1;
+                    proxy_set_header Host $$http_host;
+                    proxy_set_header Upgrade $$http_upgrade;
+                    proxy_set_header Connection $$hyperhdr_connection;
+                    proxy_set_header Sec-WebSocket-Key $$http_sec_websocket_key;
+                    proxy_set_header Sec-WebSocket-Version $$http_sec_websocket_version;
+                    proxy_set_header Sec-WebSocket-Protocol $$http_sec_websocket_protocol;
+                    proxy_set_header Content-Length $$content_length;
+                    proxy_read_timeout 1h;
+                    proxy_buffering off;
+                }
+            }
+        }
+        NGINX
+        exec nginx -c /tmp/hyperhdr-tile.conf -g 'daemon off;'
