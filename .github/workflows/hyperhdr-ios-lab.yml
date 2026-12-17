@@ -18,11 +18,11 @@ jobs:
       - working-directory: scripts/hyperhdr-ios-lab
         run: |
           set -euxo pipefail
-          docker network create isolated-hyperhdr
-          trap 'docker logs hyperhdr || :; docker logs tile || :; docker rm -f hyperhdr tile || :; docker network rm isolated-hyperhdr || :' EXIT
-          docker run -d --name hyperhdr --network isolated-hyperhdr -p 127.0.0.1:18090:8090 ghcr.io/mrrioes/umbrel-hyperhdr@sha256:90bd977f7e2a7e30b9c7d5d94f2a0769e652480200c70500a74dcf0e5585f340
-          docker run -d --name tile --network isolated-hyperhdr -p 127.0.0.1:18091:8080 -v "$PWD/nginx.conf:/etc/nginx/conf.d/default.conf:ro" nginx:stable-alpine
-          docker inspect -f '{{.Image}}' tile
+          export APP_DATA_DIR="$(realpath ../../mrrioes-hyperhdr)"
+          compose=(docker compose --compatibility --project-name mrrioes-hyperhdr -f "$APP_DATA_DIR/docker-compose.yml")
+          trap '"${compose[@]}" logs --no-color || :; "${compose[@]}" down || :' EXIT
+          "${compose[@]}" up -d
+          "${compose[@]}" ps
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' -keyout test-key.pem -out test-cert.pem
           npm install --ignore-scripts --no-audit --no-fund http-proxy-middleware@4.2.1 httpxy@0.5.6
           export TEST_KEY=test-key.pem TEST_CERT=test-cert.pem
