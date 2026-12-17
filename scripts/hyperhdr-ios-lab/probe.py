@@ -33,6 +33,7 @@ with socket.create_connection(("127.0.0.1", int(port)), timeout=10) as raw:
             response[k.lower()] = val.strip()
         print(f"{port} {scheme} {header_case}: {status}; valid accept={response.get('sec-websocket-accept')==accept}", flush=True)
         assert status == expected, (status,response)
+        # A valid accept header is not enough: exercise the upgraded socket.
         if expected == "101":
             assert response.get("sec-websocket-accept") == accept
             payload, mask = b"io", secrets.token_bytes(4)
