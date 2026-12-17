@@ -1,6 +1,7 @@
-"""Check the HyperHDR root upgrade and WebSocket PING/PONG."""
+"""Check the HyperHDR root upgrade and initial read-only UI request."""
 import base64
 import hashlib
+import json
 import secrets
 import socket
 import ssl
@@ -36,6 +37,21 @@ with socket.create_connection(("127.0.0.1", int(port)), timeout=10) as raw:
         # A valid accept header is not enough: exercise the upgraded socket.
         if expected == "101":
             assert response.get("sec-websocket-accept") == accept
-            payload, mask = b"io", secrets.token_bytes(4)
-            con.sendall(b"\x89\x82"+mask+bytes(v^mask[i] for i,v in enumerate(payload)))
-            assert reader.read(2) == b"\x8a\x02" and reader.read(2) == payload
+            payload = b'{"command":"authorize","subcommand":"adminRequired","tan":17}'
+            mask = secrets.token_bytes(4)
+            con.sendall(bytes((0x81, 0x80 | len(payload))) + mask + bytes(v ^ mask[i % 4] for i,v in enumerate(payload)))
+            matched = False
+            for _ in range(10):
+                frame = reader.read(2)
+                assert len(frame) == 2, frame
+                size = frame[1] & 127
+                if size in (126,127):
+                    size = int.from_bytes(reader.read(2 if size == 126 else 8), "big")
+                body = reader.read(size)
+                if frame[0] & 15 == 1:
+                    message = json.loads(body)
+                    if message.get("tan") == 17:
+                        assert message.get("success") is True, message
+                        matched = True
+                        break
+            assert matched, "No reply to the initial UI request"
