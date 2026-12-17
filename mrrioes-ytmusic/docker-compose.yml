@@ -20,11 +20,14 @@ services:
     image: python:latest
     restart: unless-stopped
     command: ["python", "-IB", "/opt/worker.py"]
+    environment:
+      YTMUSIC_BUNDLED_TAG: 'v1.2.5'
+      YTMUSIC_BUNDLED_COMMIT: 'c790dd5ef2d00e98d7e19a5a810f01f47c8178d6'
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     volumes:
-      - ${APP_DATA_DIR}/worker.py:/opt/worker.py:ro
+      - ${APP_DATA_DIR}/hooks/worker.py:/opt/worker.py:ro
       - /var/run/docker.sock:/var/run/docker.sock
       - state:/state
       - status:/status

@@ -1,7 +1,7 @@
 manifestVersion: '1.1'
 id: mrrioes-ytmusic
 name: YouTube Music Free
-version: '0.1.0'
+version: '0.1.1'
 category: media
 tagline: YouTube Music in Music Assistant einrichten
 description: >
@@ -18,6 +18,6 @@ icon: https://raw.githubusercontent.com/mrrioes/mrrioes-Umbrel-AppStore/main/mrr
 port: 18589
 dependencies: [music-assistant]
 gallery: []
-releaseNotes: 'Erstversion mit Provider v1.2.5, täglicher Updateprüfung und manueller Freigabe.'
+releaseNotes: 'Native Umbrel-Updates für neue stabile sproft-Releases. Provider v1.2.5 bleibt unverändert.'
 defaultUsername: ''
 defaultPassword: ''

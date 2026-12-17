@@ -78,5 +78,9 @@
     "services": [
       "web"
     ]
+  },
+  "mrrioes-ytmusic": {
+    "upstream": "sproft/ytmusic-free-provider",
+    "channel": "ytmusic-provider-release"
   }
 }

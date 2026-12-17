@@ -6,7 +6,8 @@ OUT = Path('/status')
 IN = Path('/commands')
 REPO = 'sproft/ytmusic-free-provider'
 API = 'https://api.github.com/repos/' + REPO
-FIRST = ('v1.2.5','c790dd5ef2d00e98d7e19a5a810f01f47c8178d6')
+TAG = r'v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)'
+SHA = r'[0-9a-f]{40}'
 DOMAIN = 'ytmusic_free'
 ACTIONS = ('remove','install','update','check')
 
@@ -72,10 +73,10 @@ def fetch(url,limit=12000000):
 def latest():
     rel=json.loads(fetch(API+'/releases/latest'))
     tag=rel['tag_name']
-    if not re.fullmatch(r'v\d+\.\d+\.\d+',tag) or rel['prerelease'] or rel['draft']:
+    if not re.fullmatch(TAG,tag) or rel['prerelease'] or rel['draft']:
         raise ValueError('Unbekanntes Releaseformat')
     sha=json.loads(fetch(API+'/commits/'+tag))['sha']
-    if not re.fullmatch('[0-9a-f]{40}',sha):
+    if not re.fullmatch(SHA,sha):
         raise ValueError('Ungültiger Commit')
     return [tag,sha]
 
@@ -145,6 +146,28 @@ def log(s,msg):
 def newer(a,b):
     return tuple(map(int,a[1:].split('.')))>tuple(map(int,b[1:].split('.')))
 
+def bundled_release():
+    tag=os.environ['YTMUSIC_BUNDLED_TAG']
+    sha=os.environ['YTMUSIC_BUNDLED_COMMIT']
+    if not re.fullmatch(TAG,tag) or not re.fullmatch(SHA,sha):
+        raise ValueError('Ungültige gebündelte Provider-Version')
+    return (tag,sha)
+
+def load_state(bundled):
+    path=ROOT/'state.json'
+    if not path.exists():
+        return dict(enabled=True,force=False,release=bundled,latest=bundled,next=0,
+                    log=[],connected=False,version='')
+    s=json.loads(path.read_text())
+    # A new bundled version is only shipped when the user installs an Umbrel
+    # app update. Keep disabled installs disabled, and never downgrade anyone
+    # who already chose a newer release via this app's web UI.
+    if s['enabled'] and newer(bundled[0],s['release'][0]):
+        s['release']=bundled
+    if newer(bundled[0],s['latest'][0]):
+        s['latest']=bundled
+    return s
+
 def save(s):
     atomic(ROOT/'state.json',json.dumps(s).encode())
 
@@ -177,18 +200,18 @@ def tick(s,action):
                 s['message']='Provider installiert' if want else 'Wiederherstellung deaktiviert'
     if action=='check' or time.time()>=s['next']:
         try:
-            s['latest']=latest()
+            found=latest()
+            if newer(found[0],s['latest'][0]):
+                s['latest']=found
             s['next']=time.time()+86400
-            log(s,'GitHub geprüft · '+s['latest'][0])
+            log(s,'GitHub geprüft · '+found[0])
         except Exception as e:
             s['next']=time.time()+3600
             log(s,'Updateprüfung fehlgeschlagen · '+type(e).__name__)
 
 def main():
     os.chmod(IN,0o733)
-    path=ROOT/'state.json'
-    s=json.loads(path.read_text()) if path.exists() else dict(enabled=True,force=False,
-        release=FIRST,latest=FIRST,next=0,log=[],connected=False,version='')
+    s=load_state(bundled_release())
     due=0
     while True:
         action=next((a for a in ACTIONS if (IN/a).is_file()),None)

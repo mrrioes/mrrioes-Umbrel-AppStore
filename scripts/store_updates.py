@@ -15,6 +15,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import yaml
 
+from store_ytmusic import update_ytmusic
+
 
 DIGEST = r"sha256:[0-9a-f]{64}"
 REVISION = r"[0-9a-f]{40}"
@@ -232,6 +234,11 @@ def candidate(policy, current):
                                f"{image}@{digest}", "--raw"))
         caddy_platforms(index, target, revision, directory)
         return f"{target}@{digest}", target.removesuffix("-alpine")
+    if channel == "managed-hyperhdr":
+        if (upstream, image, tag) != ("awawa-dev/HyperHDR", "ghcr.io/mrrioes/umbrel-hyperhdr", "latest"):
+            raise ValueError("Unexpected HyperHDR image source")
+        # A separate workflow builds and smoke-tests each official release.
+        return None
     if channel == "watch-latest":
         if tag != "latest":
             raise ValueError("Unexpected watch-only tag")
@@ -282,6 +289,8 @@ def candidate(policy, current):
 
 
 def update(package, policy):
+    if policy.get("channel") == "ytmusic-provider-release":
+        return update_ytmusic(package, policy, api)
     compose_path = package / "docker-compose.yml"
     manifest_path = package / "umbrel-app.yml"
     compose_text = compose_path.read_text()
@@ -349,10 +358,10 @@ def validate(package):
 def main():
     policies = json.loads(Path("scripts/store-updates.json").read_text())
     packages = {p.parent for p in Path(".").glob("*/umbrel-app.yml")}
+    missing = {package.name for package in packages} - policies.keys()
+    if missing:
+        raise ValueError(f"Store package lacks an upstream update policy: {', '.join(sorted(missing))}")
     for package in sorted(packages):
-        if package.name not in policies:
-            print(f"::warning::No update policy for {package}")
-            continue
         update(package, policies[package.name])
         validate(package)
     run("git", "diff", "--check")
