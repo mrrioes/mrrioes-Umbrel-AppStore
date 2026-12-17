@@ -52,6 +52,16 @@ class PromoteTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "downgrade"):
             promote.offer(self.root, promote.validated_lock(lock()), self.verified)
 
+    def test_preserves_separate_tile_and_direct_routes(self):
+        manifest = self.manifest.read_text().replace("port: 18090", "port: 18091")
+        self.manifest.write_text(manifest)
+        tile = "  tile:\n    image: nginx:stable-alpine\n    ports: ['18091:8080']\n    volumes: ['./Tile.Nginx.conf:/etc/nginx/conf.d/default.conf:ro']\n"
+        self.compose.write_text(self.compose.read_text() + tile)
+        self.assertTrue(promote.offer(self.root, promote.validated_lock(lock()), self.verified))
+        self.assertIn("port: 18091", self.manifest.read_text())
+        self.assertIn("18090:8090", self.compose.read_text())
+        self.assertTrue(self.compose.read_text().endswith(tile))
+
     def test_rejects_another_registry_and_bad_source(self):
         before = self.compose.read_text()
         with self.assertRaisesRegex(ValueError, "promoted image"):
