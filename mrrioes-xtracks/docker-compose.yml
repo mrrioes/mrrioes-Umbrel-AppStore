@@ -25,6 +25,7 @@ services:
     environment:
       MASTER_PASSWORD: ${APP_PASSWORD:?Umbrel must supply the app password}
       JWT_SECRET: ${APP_PASSWORD:?Umbrel must supply the app password}-xtracks-session-key
+      COOKIE_SECURE: 'false'
       TZ: Europe/Berlin
     volumes:
       - ${APP_DATA_ROOT}/state:/app/data

@@ -3,6 +3,10 @@
 Die Kachel startet das originale X-Tracks-Image hinter Umbrels App-Gateway.
 Nach dem Umbrel-Login fragt X-Tracks beim ersten Öffnen nach dem automatisch
 erzeugten App-Passwort. Umbrel zeigt es in den App-Details an.
+Das X-Tracks-Sitzungscookie ist für die HTTP-Kachel im privaten Heimnetz nicht
+als `Secure` markiert. Umbrels Gateway-Login bleibt eingeschaltet. Bei Zugang
+über ein öffentliches Netz HTTPS und entsprechend sichere Cookie-Einstellungen
+verwenden.
 
 Radiomitschnitte und sonstige importierte Medien liegen getrennt von anderen
 Musikbibliotheken unter `data/media/`; die geschnittenen Radiodateien liegen
