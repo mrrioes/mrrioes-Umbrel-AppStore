@@ -1,0 +1,9 @@
+{
+  "base": "docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7",
+  "fingerprint": "ae9a895b30bc2b510cebac8d62ffb3d5df08c6dfb78f59298cd1cdc1ce00b861",
+  "image": "ghcr.io/mrrioes/anker-camera-relay:git-047e1f3ecba760133341fcae5a791d73b475f922-ae9a895b30bc@sha256:e69893c31fe55be712a81936e6eda6ca1c99fa19f7e0ded5b180b7fd46044bb4",
+  "platforms": {
+    "amd64": "sha256:45dc1ca934a13e0ad9762265be690411127a913f463f0baed36783d7094a65c0",
+    "arm64": "sha256:b06ddd09f75a665d0423a897b74c0c2a679b22ef2823022b2801c9ca2d7eca1c"
+  }
+}
