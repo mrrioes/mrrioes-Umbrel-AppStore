@@ -3,9 +3,9 @@ id: mrrioes-hyperhdr
 name: HyperHDR
 tagline: Ambientebeleuchtung für TV und Monitor
 category: automation
-version: '0.1.2'
+version: '0.1.3'
 description: >-
-  HyperHDR über das Umbrel-Gateway auf Port 18090.
+  HyperHDR mit direktem Web- und WebSocket-Zugang auf Port 18090.
   Verwendet unveränderte offizielle HyperHDR-Linux-Pakete in einem Store-Container.
   Der Port 8098 bleibt anderen Apps vorbehalten.
 developer: awawa-dev
@@ -17,7 +17,7 @@ port: 18090
 path: ''
 dependencies: []
 gallery: []
-releaseNotes: 'HyperHDR 22.0.0.0 aus offiziellen Linux-Paketen; Port 18090 über das Umbrel-Gateway.'
+releaseNotes: 'HyperHDR 22.0.0.0 aus offiziellen Linux-Paketen; direkter Browserzugriff auf Port 18090 wiederhergestellt.'
 defaultUsername: ''
 defaultPassword: ''
 storage:

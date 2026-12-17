@@ -76,27 +76,8 @@ def offer(root, lock, image):
     marker = root / PACKAGE_ID / "upstream-image.json"
     compose_old = compose.read_text()
     manifest_old = manifest.read_text()
-    if not re.search(r"^port: 18090$", manifest_old, flags=re.MULTILINE):
+    if "18090:8090" not in compose_old or not re.search(r"^port: 18090$", manifest_old, flags=re.MULTILINE):
         raise ValueError("HyperHDR Web port unexpectedly changed")
-    gateway = (
-        "  app_proxy:\n"
-        "    environment:\n"
-        "      APP_HOST: mrrioes-hyperhdr_web_1\n"
-        "      APP_PORT: 8090\n"
-        "      PROXY_AUTH_ADD: 'false'\n"
-    )
-    if gateway not in compose_old:
-        if re.search(r"^  app_proxy:", compose_old, flags=re.MULTILINE):
-            raise ValueError("Unexpected existing HyperHDR gateway")
-        # Give Umbrel the external port: its gateway provides HTTP and HTTPS
-        # on the advertised port, while the app stays HTTP on the bridge.
-        # Preserve the app's existing authentication policy and app data.
-        compose_old = replace_line(
-            compose_old, r"^    ports:\n      - '18090:8090'\n", "",
-        )
-        compose_old = replace_line(compose_old, r"^services:$", "services:\n" + gateway.rstrip())
-    if not re.search(r"^  web:$", compose_old, flags=re.MULTILINE):
-        raise ValueError("HyperHDR web service missing")
     old_names = rf"(?:{re.escape(OLD_IMAGE)}|{re.escape(IMAGE)})"
     digest = image.split("@", 1)[1]
     compose_new = replace_line(
@@ -118,11 +99,7 @@ def offer(root, lock, image):
     manifest_new = replace_line(manifest_old, r"^version: .+$", f"version: '{major}.{minor}.{patch+1}'")
     manifest_new = replace_line(
         manifest_new, r"^releaseNotes: .+$",
-        f"releaseNotes: 'HyperHDR {lock['version']} aus offiziellen Linux-Paketen; Port 18090 über das Umbrel-Gateway.'",
-    )
-    manifest_new = manifest_new.replace(
-        "HyperHDR mit separatem Web- und WebSocket-Port 18090.",
-        "HyperHDR über das Umbrel-Gateway auf Port 18090.",
+        f"releaseNotes: 'HyperHDR {lock['version']} aus offiziellen Linux-Paketen; Web-Port 18090 unverändert.'",
     )
     old_line = "Verwendet das unveränderte Docker-Image nocturno/hyper-hdr."
     if old_line in manifest_new:

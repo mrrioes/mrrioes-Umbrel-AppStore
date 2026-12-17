@@ -30,7 +30,7 @@ class PromoteTests(unittest.TestCase):
         self.config = self.root / "scripts" / "store-updates.json"
         self.compose.write_text(
             "services:\n  web:\n    image: " + promote.OLD_IMAGE + ":latest@sha256:" + "b" * 64 +
-            "\n    ports:\n      - '18090:8090'\n    volumes: ['./data:/config']\n"
+            "\n    ports: ['18090:8090']\n    volumes: ['./data:/config']\n"
         )
         self.manifest.write_text(
             "id: mrrioes-hyperhdr\nversion: '0.1.1'\nport: 18090\nreleaseNotes: 'Original icon'\n"
@@ -41,14 +41,7 @@ class PromoteTests(unittest.TestCase):
     def test_promotes_twice_and_preserves_port_data_and_other_apps(self):
         self.assertTrue(promote.offer(self.root, promote.validated_lock(lock()), self.verified))
         self.assertIn("version: '0.1.2'", self.manifest.read_text())
-        updated = self.compose.read_text()
-        self.assertNotIn("18090:8090", updated)
-        self.assertIn("  app_proxy:\n", updated)
-        self.assertIn("      APP_HOST: mrrioes-hyperhdr_web_1\n", updated)
-        self.assertIn("      APP_PORT: 8090\n", updated)
-        self.assertIn("      PROXY_AUTH_ADD: 'false'\n", updated)
-        self.assertIn("port: 18090", self.manifest.read_text())
-        self.assertIn("volumes: ['./data:/config']", updated)
+        self.assertIn("18090:8090", self.compose.read_text())
         self.assertIn("./data:/config", self.compose.read_text())
         self.assertIn("cap_add: [CHOWN, SETUID, SETGID]", self.compose.read_text())
         self.assertIn(promote.IMAGE + ":latest@sha256:", self.compose.read_text())
