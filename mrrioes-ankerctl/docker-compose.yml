@@ -47,7 +47,7 @@ services:
     security_opt: ['no-new-privileges:true']
     container_name: mrrioes-ankerctl_server_1
   transport-host:
-    image: ghcr.io/mrrioes/anker-camera-relay:git-047e1f3ecba760133341fcae5a791d73b475f922-ae9a895b30bc@sha256:e69893c31fe55be712a81936e6eda6ca1c99fa19f7e0ded5b180b7fd46044bb4
+    image: ghcr.io/mrrioes/anker-camera-relay:git-e1ab121789f2b325685ad7d451d4465035ce2b2b-cdcc6312714f@sha256:937c372d1cb7a17176f19fba3794267c86d394b78bff77339283d9fb07a078a5
     user: "1000:1000"
     init: true
     restart: unless-stopped
@@ -65,7 +65,7 @@ services:
       - transport:/run/anker-transport
       - ${APP_DATA_DIR}/hooks/pppp-transport.py:/opt/pppp-transport.py:ro
   transport:
-    image: ghcr.io/mrrioes/anker-camera-relay:git-047e1f3ecba760133341fcae5a791d73b475f922-ae9a895b30bc@sha256:e69893c31fe55be712a81936e6eda6ca1c99fa19f7e0ded5b180b7fd46044bb4
+    image: ghcr.io/mrrioes/anker-camera-relay:git-e1ab121789f2b325685ad7d451d4465035ce2b2b-cdcc6312714f@sha256:937c372d1cb7a17176f19fba3794267c86d394b78bff77339283d9fb07a078a5
     user: "1000:1000"
     init: true
     restart: unless-stopped
@@ -84,7 +84,7 @@ services:
       - transport:/run/anker-transport:ro
       - ${APP_DATA_DIR}/hooks/pppp-transport.py:/opt/pppp-transport.py:ro
   camera-relay:
-    image: ghcr.io/mrrioes/anker-camera-relay:git-047e1f3ecba760133341fcae5a791d73b475f922-ae9a895b30bc@sha256:e69893c31fe55be712a81936e6eda6ca1c99fa19f7e0ded5b180b7fd46044bb4
+    image: ghcr.io/mrrioes/anker-camera-relay:git-e1ab121789f2b325685ad7d451d4465035ce2b2b-cdcc6312714f@sha256:937c372d1cb7a17176f19fba3794267c86d394b78bff77339283d9fb07a078a5
     user: "1000:1000"
     depends_on: [transport]
     env_file:
