@@ -4,8 +4,21 @@ on:
   push:
     branches: [main]
     paths:
-      - 'mrrioes-native-app-bridge/**'
+      - 'mrrioes-native-app-bridge/.dockerignore'
+      - 'mrrioes-native-app-bridge/Dockerfile'
+      - 'mrrioes-native-app-bridge/requirements.txt'
+      - 'mrrioes-native-app-bridge/pilot.py'
+      - 'mrrioes-native-app-bridge/bridge.py'
+      - 'mrrioes-native-app-bridge/mqtt_adapter.py'
+      - 'mrrioes-native-app-bridge/web_ui.py'
+      - 'mrrioes-native-app-bridge/test_*.py'
+      - 'mrrioes-native-app-bridge/integration_test_paho.py'
+      - 'mrrioes-native-app-bridge/restart_probe.py'
+      - 'mrrioes-native-app-bridge/test-compose.yml'
+      - 'mrrioes-native-app-bridge/test-restart.sh'
+      - 'mrrioes-native-app-bridge/tests/**'
       - '.github/workflows/native-app-bridge-image.yml'
+  workflow_dispatch:
 
 permissions: {}
 concurrency:
