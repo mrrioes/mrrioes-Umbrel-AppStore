@@ -1,0 +1,24 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: bridge
+      APP_PORT: 3000
+      PROXY_AUTH_ADD: "true"
+
+  bridge:
+    image: ghcr.io/mrrioes/umbrel-native-app-bridge:0.3.0
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    user: "1000:1000"
+    environment:
+      WEB_PORT: "3000"
+      MANIFEST_PATH: /data/apps.json
+    volumes:
+      - bridge-state:/data
+    # No host ports, host network, capabilities, privileged mode, or Docker socket.
+
+volumes:
+  bridge-state:

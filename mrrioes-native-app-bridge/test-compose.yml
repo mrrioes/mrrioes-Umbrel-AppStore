@@ -1,0 +1,35 @@
+services:
+  broker:
+    image: eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+    command: ["mosquitto", "-c", "/mosquitto/config/mosquitto.conf"]
+    volumes:
+      - ./tests/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    networks: [pilot_isolated]
+
+  paho-test:
+    image: ghcr.io/mrrioes/umbrel-native-app-bridge:0.3.0
+    command: ["python", "/tests/integration_test_paho.py", "-v"]
+    environment:
+      PILOT_TEST_MQTT_HOST: broker
+      PILOT_TEST_MQTT_PORT: "1883"
+      PYTHONPATH: /app
+    volumes:
+      - ./integration_test_paho.py:/tests/integration_test_paho.py:ro
+    depends_on: [broker]
+    networks: [pilot_isolated]
+
+  restart-probe:
+    image: ghcr.io/mrrioes/umbrel-native-app-bridge:0.3.0
+    command: ["python", "/tests/restart_probe.py"]
+    environment:
+      PILOT_TEST_MQTT_HOST: broker
+      PILOT_TEST_MQTT_PORT: "1883"
+      PYTHONPATH: /app
+    volumes:
+      - ./restart_probe.py:/tests/restart_probe.py:ro
+    depends_on: [broker]
+    networks: [pilot_isolated]
+
+networks:
+  pilot_isolated:
+    internal: true
