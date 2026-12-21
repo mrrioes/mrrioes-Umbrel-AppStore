@@ -14,6 +14,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/mrrioes/umbrel-native-app-bridge
+  VERSION: '0.3.0'
   SOURCE: mrrioes-native-app-bridge
 
 jobs:
@@ -51,7 +52,7 @@ jobs:
             'import bridge, mqtt_adapter, web_ui; print("entrypoint_imports_ok")'
           docker run --rm --entrypoint python -v "$GITHUB_WORKSPACE/$SOURCE:/tests:ro" "$candidate" \
             -m unittest discover -s /tests -v
-          docker tag "$candidate" "$IMAGE:0.3.0"
+          docker tag "$candidate" "$IMAGE:$VERSION"
           docker compose -f "$SOURCE/test-compose.yml" up --abort-on-container-exit \
             --exit-code-from paho-test paho-test
           docker compose -f "$SOURCE/test-compose.yml" down --remove-orphans
@@ -93,8 +94,8 @@ jobs:
           }
           amd=$(digest_of "$IMAGE:candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-amd64")
           arm=$(digest_of "$IMAGE:candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-arm64")
-          docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE@$amd" "$IMAGE@$arm"
-          digest=$(digest_of "$IMAGE:latest")
+          docker buildx imagetools create -t "$IMAGE:latest" -t "$IMAGE:$VERSION" "$IMAGE@$amd" "$IMAGE@$arm"
+          digest=$(digest_of "$IMAGE:$VERSION")
           raw=$(docker buildx imagetools inspect "$IMAGE@$digest" --raw)
           printf '%s' "$raw" | jq -e \
             '([.manifests[] | select(.platform.os == "linux") | .platform.architecture] | sort) == ["amd64","arm64"]'
@@ -105,6 +106,7 @@ jobs:
             echo '::error::The image is published but not anonymously pullable; the store package must not be added.'
             exit 1
           fi
+          docker buildx imagetools inspect "$IMAGE:latest" >/dev/null
           docker pull --platform linux/amd64 "$IMAGE@$amd_manifest"
           docker pull --platform linux/arm64 "$IMAGE@$arm_manifest"
           test "$(docker image inspect -f '{{.Architecture}}' "$IMAGE@$amd_manifest")" = amd64
