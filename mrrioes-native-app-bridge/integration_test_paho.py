@@ -10,6 +10,8 @@ import tempfile
 import threading
 import time
 import unittest
+import socket
+from unittest.mock import Mock
 
 try:
     import paho.mqtt.client as mqtt
@@ -47,16 +49,20 @@ class FakeUmbrel:
         return {"ok": True}
 
 
-@unittest.skipUnless(mqtt and os.environ.get("PILOT_TEST_MQTT_HOST"), "requires disposable local MQTT broker")
+@unittest.skipUnless(mqtt and os.environ.get("PILOT_TEST_MQTT_HOST")
+                     and os.environ.get("PILOT_TEST_MQTT_AUTH_HOST"),
+                     "requires disposable anonymous and authenticated MQTT brokers")
 class PahoAdapterIntegration(unittest.TestCase):
     def setUp(self):
-        self.host = os.environ["PILOT_TEST_MQTT_HOST"]
+        self.host = os.environ.get("PILOT_TEST_MQTT_AUTH_IP", os.environ["PILOT_TEST_MQTT_AUTH_HOST"])
+        self.anonymous_host = os.environ.get("PILOT_TEST_MQTT_IP", os.environ["PILOT_TEST_MQTT_HOST"])
         self.port = int(os.environ.get("PILOT_TEST_MQTT_PORT", "1883"))
         self.events = queue.Queue()
         self.connected = threading.Event()
         self.subscribed = threading.Event()
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, protocol=mqtt.MQTTv5,
                                   client_id="umbrel-bridge-test-observer")
+        self.client.username_pw_set("bridge-test", "synthetic-test-password")
         self.client.on_connect = lambda c, u, f, rc, p: (self.connected.set() if rc == 0 else None)
         self.client.on_message = lambda c, u, msg: self.events.put((msg.topic, msg.payload, msg.retain))
         self.client.on_subscribe = lambda c, u, mid, reasons, p: self.subscribed.set()
@@ -99,7 +105,7 @@ class PahoAdapterIntegration(unittest.TestCase):
             manifest = os.path.join(td, "apps.json")
             with open(manifest, "w") as f:
                 json.dump(["test-ankerctl", "test-ghost-app"], f)
-            adapter = PahoMQTT(self.host, self.port)
+            adapter = PahoMQTT(self.host, self.port, "bridge-test", "synthetic-test-password")
             bridge = Bridge(fake, adapter, manifest, action_timeout=2, poll_seconds=1,
                             switchable_app_id="test-ankerctl")
             adapter.set_message_handler(bridge.handle_message)
@@ -155,6 +161,30 @@ class PahoAdapterIntegration(unittest.TestCase):
                 self.assertTrue(any(topic == protected and payload == b"{\"keep\":true}" and retain
                                     for topic, payload, retain in kept), repr(kept))
             bridge.stop()
+
+    def test_anonymous_connection_sends_no_mqtt_auth(self):
+        adapter = PahoMQTT(self.anonymous_host, self.port, allow_anonymous=True)
+        auth_spy = Mock(wraps=adapter.client.username_pw_set)
+        adapter.client.username_pw_set = auth_spy
+        adapter.connect()
+        try:
+            self.assertTrue(adapter.allow_anonymous)
+            auth_spy.assert_not_called()
+            adapter.publish("umbrel/test-anonymous-auth", "connected", retain=False)
+        finally:
+            adapter.disconnect()
+
+    def test_authenticated_connection_uses_supplied_credentials(self):
+        adapter = PahoMQTT(self.host, self.port, "bridge-test", "synthetic-test-password")
+        self.assertEqual(adapter.client._username, b"bridge-test")
+        self.assertEqual(adapter.client._password, b"synthetic-test-password")
+        adapter.connect()
+        try:
+            adapter.publish("umbrel/test-authenticated-auth", "connected", retain=False)
+        finally:
+            adapter.disconnect()
+
+
 
 
 if __name__ == "__main__":

@@ -238,7 +238,8 @@ class Bridge:
 
 
 def main():
-    from mqtt_adapter import PahoMQTT
+    from mqtt_adapter import (PahoMQTT, parse_mqtt_allow_anonymous,
+                              validate_mqtt_configuration)
     from web_ui import start_ui
     data_dir = Path(os.environ.get("APP_DATA_ROOT", "/data"))
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -249,17 +250,29 @@ def main():
     password = os.environ.get("MQTT_PASSWORD", "")
     enable_switches = os.environ.get("ENABLE_SWITCHES", "false").lower() == "true"
     switchable_app_id = os.environ.get("SWITCHABLE_APP_ID", "").strip()
+    allow_anonymous = parse_mqtt_allow_anonymous(
+        os.environ.get("MQTT_ALLOW_ANONYMOUS", "false")
+    )
     if enable_switches and switchable_app_id != APP_ID:
         raise RuntimeError("switch target must be explicitly set to the reviewed native app ID")
+    if host:
+        username, password = validate_mqtt_configuration(
+            allow_anonymous, username, password, enable_switches, switchable_app_id
+        )
+    elif allow_anonymous and (enable_switches or switchable_app_id):
+        # Reject anonymous-control combinations even before a broker is configured.
+        validate_mqtt_configuration(allow_anonymous, username, password,
+                                    enable_switches, switchable_app_id)
     bridge = Bridge(None, None, os.environ.get("MANIFEST_PATH", str(data_dir / "apps.json")),
                     enable_switches=enable_switches, switchable_app_id=switchable_app_id)
     start_ui(bridge, int(os.environ.get("WEB_PORT", "3000")))
-    if not (token and umbrel_url and host and username and password):
+    if not (token and umbrel_url and host):
         # The authenticated Umbrel tile explains which app settings are missing.
         threading.Event().wait()
         return
     bridge.umbrel = UmbrelMCP(token, umbrel_url)
     mqtt = PahoMQTT(host, int(os.environ.get("MQTT_PORT", "1883")), username, password,
+                    allow_anonymous=allow_anonymous,
                     enable_switches=enable_switches, switchable_app_id=switchable_app_id)
     bridge.mqtt = mqtt
     try:

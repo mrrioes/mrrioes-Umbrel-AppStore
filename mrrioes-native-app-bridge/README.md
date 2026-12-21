@@ -43,12 +43,16 @@ reduce the token's server-side permissions.
 
 Set `UMBREL_MCP_URL` to Umbrel's native MCP `/mcp` endpoint and enter the
 existing MCP token. Set `MQTT_HOST`, `MQTT_PORT` (normally `1883`),
-`MQTT_USERNAME`, and `MQTT_PASSWORD` for the existing broker. The current
-entrypoint requires both MQTT username and password to be nonempty; an
-anonymous broker is not accepted. Keep `ENABLE_SWITCHES=false` and
-`SWITCHABLE_APP_ID` empty. The package itself needs no GitHub or registry token
-at runtime; the two service credentials above are required. No new broker
-account or ACL is created by the app.
+`MQTT_ALLOW_ANONYMOUS=true` for an existing broker that accepts anonymous
+clients. In anonymous mode, leave both `MQTT_USERNAME` and `MQTT_PASSWORD`
+empty; the app rejects any mixed configuration, switch enablement, or target
+ID before opening an MQTT connection. Anonymous mode cannot subscribe to
+commands or create switch entities. The default remains authenticated mode,
+which requires both username and password; it never silently falls back to
+anonymous access. Keep `ENABLE_SWITCHES=false` and `SWITCHABLE_APP_ID` empty.
+The package itself needs no GitHub or registry token at runtime; only the
+existing Umbrel MCP token is required. No new broker account or ACL is created
+by the app.
 
 ### Rollback
 

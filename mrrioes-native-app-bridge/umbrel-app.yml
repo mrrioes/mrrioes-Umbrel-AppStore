@@ -46,6 +46,11 @@ environment:
     services: [bridge]
     default: ''
     note: Stored by Umbrel as an app environment setting; storage encryption is not assumed.
+  - name: MQTT_ALLOW_ANONYMOUS
+    services: [bridge]
+    default: 'false'
+    options: ['false', 'true']
+    note: Set true only when the existing broker explicitly accepts anonymous clients; then MQTT_USERNAME and MQTT_PASSWORD must both stay empty. Anonymous mode is status-only.
   - name: ENABLE_SWITCHES
     services: [bridge]
     default: 'false'

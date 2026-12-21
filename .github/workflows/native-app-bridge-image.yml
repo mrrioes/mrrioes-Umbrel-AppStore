@@ -31,7 +31,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/mrrioes/umbrel-native-app-bridge
-  VERSION: '0.3.0'
+  VERSION: '0.3.1'
   SOURCE: mrrioes-native-app-bridge
 
 jobs:
@@ -79,6 +79,7 @@ jobs:
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.opencontainers.image.version=$VERSION" \
             -t "$candidate" "$SOURCE"
+          docker tag "$candidate" "$IMAGE:$VERSION"
           docker run --rm --entrypoint python "$candidate" -c \
             'import bridge, mqtt_adapter, web_ui; print("entrypoint_imports_ok")'
           docker run --rm --entrypoint python -v "$GITHUB_WORKSPACE/$SOURCE:/tests:ro" "$candidate" \
