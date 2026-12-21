@@ -1,0 +1,132 @@
+name: Native app bridge image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mrrioes-native-app-bridge/**'
+      - '.github/workflows/native-app-bridge-image.yml'
+
+permissions: {}
+concurrency:
+  group: native-app-bridge-image
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/mrrioes/umbrel-native-app-bridge
+  SOURCE: mrrioes-native-app-bridge
+
+jobs:
+  build-and-test:
+    if: github.repository == 'mrrioes/mrrioes-Umbrel-AppStore' && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build the exact source for this native architecture
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          candidate="$IMAGE:candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ARCH"
+          docker build --platform "linux/$ARCH" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=main" \
+            -t "$candidate" "$SOURCE"
+          docker run --rm --entrypoint python "$candidate" -c \
+            'import bridge, mqtt_adapter, web_ui; print("entrypoint_imports_ok")'
+          docker run --rm --entrypoint python -v "$GITHUB_WORKSPACE/$SOURCE:/tests:ro" "$candidate" \
+            -m unittest discover -s /tests -v
+          docker tag "$candidate" "$IMAGE:0.3.0"
+          docker compose -f "$SOURCE/test-compose.yml" up --abort-on-container-exit \
+            --exit-code-from paho-test paho-test
+          docker compose -f "$SOURCE/test-compose.yml" down --remove-orphans
+          cleanup() { docker compose -f "$SOURCE/test-compose.yml" down --remove-orphans; }
+          trap cleanup EXIT
+          docker compose -f "$SOURCE/test-compose.yml" up -d broker restart-probe
+          wait_for_log() {
+            local pattern="$1" i logs
+            for i in $(seq 1 30); do
+              logs=$(docker compose -f "$SOURCE/test-compose.yml" logs --no-color restart-probe 2>&1)
+              if printf '%s' "$logs" | grep -q "$pattern"; then return 0; fi
+              sleep 1
+            done
+            printf '%s\n' "$logs"
+            return 1
+          }
+          wait_for_log PROBE_READY
+          docker compose -f "$SOURCE/test-compose.yml" restart broker
+          wait_for_log RECONNECTED_NO_ACTION
+          docker compose -f "$SOURCE/test-compose.yml" restart restart-probe
+          wait_for_log PROBE_READY
+          logs=$(docker compose -f "$SOURCE/test-compose.yml" logs --no-color restart-probe)
+          [ "$(printf '%s' "$logs" | grep -c PROBE_READY)" -ge 2 ]
+          ! printf '%s' "$logs" | grep -q UNEXPECTED_ACTION
+      - name: Publish tested architecture candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$ARCH"
+          docker logout ghcr.io
+
+  publish:
+    needs: [build-and-test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      packages: write
+    steps:
+      - name: Publish the tested amd64 and arm64 image index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          digest_of() {
+            local value
+            value=$(docker buildx imagetools inspect "$1" | awk '/^Digest:[[:space:]]+sha256:/{print $2}')
+            [[ $value =~ ^sha256:[0-9a-f]{64}$ ]]
+            printf '%s\n' "$value"
+          }
+          amd=$(digest_of "$IMAGE:candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-amd64")
+          arm=$(digest_of "$IMAGE:candidate-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-arm64")
+          docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE@$amd" "$IMAGE@$arm"
+          digest=$(digest_of "$IMAGE:latest")
+          raw=$(docker buildx imagetools inspect "$IMAGE@$digest" --raw)
+          printf '%s' "$raw" | jq -e \
+            '([.manifests[] | select(.platform.os == "linux") | .platform.architecture] | sort) == ["amd64","arm64"]'
+          amd_manifest=$(printf '%s' "$raw" | jq -er '.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64") | .digest')
+          arm_manifest=$(printf '%s' "$raw" | jq -er '.manifests[] | select(.platform.os == "linux" and .platform.architecture == "arm64") | .digest')
+          docker logout ghcr.io
+          if ! docker buildx imagetools inspect "$IMAGE@$digest" >/dev/null; then
+            echo '::error::The image is published but not anonymously pullable; the store package must not be added.'
+            exit 1
+          fi
+          docker pull --platform linux/amd64 "$IMAGE@$amd_manifest"
+          docker pull --platform linux/arm64 "$IMAGE@$arm_manifest"
+          test "$(docker image inspect -f '{{.Architecture}}' "$IMAGE@$amd_manifest")" = amd64
+          test "$(docker image inspect -f '{{.Architecture}}' "$IMAGE@$arm_manifest")" = arm64
+          echo "Published digest: $digest"

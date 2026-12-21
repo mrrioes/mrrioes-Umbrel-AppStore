@@ -1,0 +1,17 @@
+.git
+.env
+.env.*
+__pycache__
+*.py[cod]
+*.tar.gz
+data/*
+!data/.gitkeep
+umbrel_mcp_token
+mqtt_credentials.json
+*.pem
+tests/
+test*.py
+README.md
+test-compose.yml
+umbrel-app.yml
+umbrel-app-store.yml
