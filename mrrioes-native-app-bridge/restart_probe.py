@@ -28,7 +28,7 @@ class FakeUmbrel:
 host = os.environ["PILOT_TEST_MQTT_HOST"]
 port = int(os.environ.get("PILOT_TEST_MQTT_PORT", "1883"))
 umbrel = FakeUmbrel()
-adapter = PahoMQTT(host, port, allow_anonymous=True, enable_switches=False)
+adapter = PahoMQTT(host, port, enable_switches=False)
 publisher = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, protocol=mqtt.MQTTv5,
                         client_id="synthetic-restart-probe-publisher")
 publisher.connect(host, port, keepalive=20, clean_start=True)

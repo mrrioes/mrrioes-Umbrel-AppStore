@@ -6,7 +6,8 @@ version: "0.3.2"
 tagline: Show Umbrel app state in Home Assistant
 description: >-
   Publishes native Umbrel app states to Home Assistant through an existing
-  Mosquitto broker. Only the exact app ID mrrioes-ankerctl is switchable.
+  Mosquitto broker. Read-only discovery is the default; app switches require
+  explicit opt-in and a confirmed protected MQTT command-topic ACL.
 developer: mrrioes
 website: https://umbrel.com
 port: 3000
@@ -46,17 +47,41 @@ environment:
     services: [bridge]
     default: ''
     note: Stored by Umbrel as an app environment setting; storage encryption is not assumed.
-  - name: MQTT_ALLOW_ANONYMOUS
-    services: [bridge]
-    default: 'false'
-    options: ['false', 'true']
-    note: Set true only when the existing broker explicitly accepts anonymous clients; then MQTT_USERNAME and MQTT_PASSWORD must both stay empty. Anonymous mode is status-only.
   - name: ENABLE_SWITCHES
     services: [bridge]
     default: 'false'
     options: ['false', 'true']
-    note: Keep false for read-only discovery. true is effective only when SWITCHABLE_APP_ID is explicitly set to mrrioes-ankerctl.
+    note: Legacy exact-ID allowlist mode. Keep false for read-only discovery.
   - name: SWITCHABLE_APP_ID
     services: [bridge]
     default: ''
-    note: Leave blank for read-only discovery. Only set to mrrioes-ankerctl after a separately authorized switch pilot; all other values fail closed.
+    note: Used only with ENABLE_SWITCHES. This exact ID is still limited to the current validated Umbrel inventory.
+  - name: AUTO_SWITCHES
+    services: [bridge]
+    default: 'false'
+    options: ['false', 'true']
+    note: Explicitly opt in to switches for every app in the latest complete Umbrel inventory. Never enabled by default.
+  - name: ALLOW_PROTECTED_SWITCHES
+    services: [bridge]
+    default: 'false'
+    options: ['false', 'true']
+    note: High-risk opt-in for HA/MQTT/MCP/Tailscale and the Bridge itself. Self-stop cannot be confirmed by the same Bridge and self-start requires the Umbrel UI. These can cut the control path; recovery may require the Umbrel UI.
+  - name: PROTECTED_APP_IDS
+    services: [bridge]
+    default: ''
+    note: Comma-separated exact IDs to keep status-only even in AUTO_SWITCHES mode.
+  - name: COMMAND_ACL_CONFIRMED
+    services: [bridge]
+    default: 'false'
+    options: ['false', 'true']
+    note: Only set true after broker ACL verification prevents anonymous/other clients publishing to umbrel/apps/+/command. This flag is an operator assertion, not an ACL probe.
+  - name: ALLOW_UNPROTECTED_COMMANDS
+    services: [bridge]
+    default: 'false'
+    options: ['false', 'true']
+    note: Explicit private-network opt-in. Allows any MQTT client with broker reachability to issue app start/stop commands. No ACL protection is implied; keep false unless this LAN-wide trust model is intended.
+  - name: MQTT_ALLOW_ANONYMOUS
+    services: [bridge]
+    default: 'false'
+    options: ['false', 'true']
+    note: Anonymous mode is status-only. No credentials are sent when enabled and switches remain hidden.

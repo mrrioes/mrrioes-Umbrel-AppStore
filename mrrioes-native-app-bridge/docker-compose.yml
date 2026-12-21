@@ -8,7 +8,7 @@ services:
       PROXY_AUTH_ADD: "true"
 
   bridge:
-    image: ghcr.io/mrrioes/umbrel-native-app-bridge:0.3.2@sha256:679876fa4d5c54253e35f058fc814677ce55fc095dd3e8fe5c2807fde811c999
+    image: ghcr.io/mrrioes/umbrel-native-app-bridge:0.4.0
     init: true
     restart: unless-stopped
     stop_grace_period: 30s
@@ -17,8 +17,9 @@ services:
       WEB_PORT: "3000"
       MANIFEST_PATH: /data/apps.json
     volumes:
-      - bridge-state:/data
+      # v2 is intentionally app-owned and does not modify the legacy volume.
+      - bridge-state-v2:/data
     # No host ports, host network, capabilities, privileged mode, or Docker socket.
 
 volumes:
-  bridge-state:
+  bridge-state-v2:

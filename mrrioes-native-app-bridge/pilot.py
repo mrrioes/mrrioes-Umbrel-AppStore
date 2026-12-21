@@ -14,6 +14,7 @@ ALLOWLIST = frozenset()
 PROTECTED_IDS = frozenset({
     "home-assistant", "mosquitto", "mqtt", "tailscale",
     "mrrioes-ha-mcp", "ha-mcp", "umbrel-mcp", "umbrel-mcp-bridge",
+    "mrrioes-native-app-bridge", "native-app-bridge",
 })
 VALID_STATES = frozenset({"ready", "stopped", "starting", "stopping", "installing", "updating", "error", "failed"})
 
@@ -88,7 +89,25 @@ def switchable(app_id, allowlist=ALLOWLIST, protected=PROTECTED_IDS):
     return app_id in allowlist and app_id not in protected
 
 
-def discovery_messages(apps, enable_switches=False, allowlist=ALLOWLIST):
+def switch_targets(apps, mode="off", allowlist=ALLOWLIST, protected=PROTECTED_IDS):
+    """Choose switch targets from this validated inventory only.
+
+    `all` is deliberately explicit. IDs are copied from the current complete
+    Umbrel inventory; callers cannot inject targets through MQTT.
+    """
+    if mode == "off":
+        return frozenset()
+    if mode == "allowlist":
+        candidates = set(allowlist)
+    elif mode == "all":
+        candidates = {app["id"] for app in apps}
+    else:
+        raise ValueError("switch mode must be off, allowlist, or all")
+    return frozenset(app_id for app_id in candidates
+                     if app_id not in protected and any(a["id"] == app_id for a in apps))
+
+
+def discovery_messages(apps, enable_switches=False, allowlist=ALLOWLIST, protected=PROTECTED_IDS):
     """Build retained discovery configs; switches are opt-in and off by default."""
     out = []
     for app in apps:
@@ -107,7 +126,7 @@ def discovery_messages(apps, enable_switches=False, allowlist=ALLOWLIST):
             "json_attributes_template": "{{ value_json | tojson }}",
         }
         entity = dict(common)
-        if enable_switches and switchable(app_id, allowlist):
+        if enable_switches and switchable(app_id, allowlist, protected):
             entity.update({"platform": "switch", "command_topic": command_topic(app_id),
                            "payload_on": "start", "payload_off": "stop",
                            "state_on": "ready", "state_off": "stopped"})
@@ -153,4 +172,7 @@ def removal_messages(previous_ids, current_apps, inventory_complete):
     for app_id in sorted(gone):
         for kind in ("sensor", "switch"):
             out.append(Message(f"{DISCOVERY_PREFIX}/{kind}/{_uid(app_id)}/config", "", True))
+        # State is retained by the bridge too; remove only this exact app topic
+        # after the complete inventory proves that the app is gone.
+        out.append(Message(state_topic(app_id), "", True))
     return out

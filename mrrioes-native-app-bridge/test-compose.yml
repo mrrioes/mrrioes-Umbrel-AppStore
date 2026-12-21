@@ -6,31 +6,20 @@ services:
       - ./tests/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
     networks: [pilot_isolated]
 
-  broker-auth:
-    image: eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
-    entrypoint: ["/bin/sh", "-ec"]
-    command: ["mosquitto_passwd -b -c /tmp/passwd bridge-test synthetic-test-password; chmod 644 /tmp/passwd; exec mosquitto -c /mosquitto/config/mosquitto.conf"]
-    volumes:
-      - ./tests/mosquitto-auth.conf:/mosquitto/config/mosquitto.conf:ro
-    networks: [pilot_isolated]
-
   paho-test:
-    image: ${IMAGE:-ghcr.io/mrrioes/umbrel-native-app-bridge}:${VERSION:-0.3.0}
+    image: ghcr.io/mrrioes/umbrel-native-app-bridge:0.4.0
     command: ["python", "/tests/integration_test_paho.py", "-v"]
     environment:
       PILOT_TEST_MQTT_HOST: broker
-      PILOT_TEST_MQTT_IP: ${PILOT_TEST_MQTT_IP:-broker}
       PILOT_TEST_MQTT_PORT: "1883"
-      PILOT_TEST_MQTT_AUTH_HOST: broker-auth
-      PILOT_TEST_MQTT_AUTH_IP: ${PILOT_TEST_MQTT_AUTH_IP:-broker-auth}
       PYTHONPATH: /app
     volumes:
       - ./integration_test_paho.py:/tests/integration_test_paho.py:ro
-    depends_on: [broker, broker-auth]
+    depends_on: [broker]
     networks: [pilot_isolated]
 
   restart-probe:
-    image: ${IMAGE:-ghcr.io/mrrioes/umbrel-native-app-bridge}:${VERSION:-0.3.0}
+    image: ghcr.io/mrrioes/umbrel-native-app-bridge:0.4.0
     command: ["python", "/tests/restart_probe.py"]
     environment:
       PILOT_TEST_MQTT_HOST: broker

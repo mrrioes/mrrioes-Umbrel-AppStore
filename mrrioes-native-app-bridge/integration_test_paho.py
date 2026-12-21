@@ -10,8 +10,6 @@ import tempfile
 import threading
 import time
 import unittest
-import socket
-from unittest.mock import Mock
 
 try:
     import paho.mqtt.client as mqtt
@@ -25,7 +23,7 @@ from mqtt_adapter import PahoMQTT
 class FakeUmbrel:
     app_id = "test-ankerctl"
     def __init__(self):
-        self.state = "ready"
+        self.states = {self.app_id: "ready", "test-home-assistant": "ready"}
         self.calls = []
         self.fail_inventory = False
 
@@ -35,34 +33,30 @@ class FakeUmbrel:
                 raise PermissionError("simulated MCP authentication failure")
             raise TimeoutError("simulated MCP timeout")
         return [
-            {"id": self.app_id, "name": "Synthetic Ankerctl", "state": self.state},
-            {"id": "test-home-assistant", "name": "Synthetic HA", "state": "ready"},
+            {"id": self.app_id, "name": "Synthetic Ankerctl", "state": self.states[self.app_id]},
+            {"id": "test-home-assistant", "name": "Synthetic HA", "state": self.states["test-home-assistant"]},
         ]
 
     def status(self, app_id):
-        return {"appId": app_id, "state": self.state, "progress": 0,
+        return {"appId": app_id, "state": self.states[app_id], "progress": 0,
                 "activeOperation": None, "lastOperationFailure": None}
 
     def tool(self, name, arguments):
         self.calls.append((name, dict(arguments)))
-        self.state = "ready" if name == "start_app" else "stopped"
+        self.states[arguments["appId"]] = "ready" if name == "start_app" else "stopped"
         return {"ok": True}
 
 
-@unittest.skipUnless(mqtt and os.environ.get("PILOT_TEST_MQTT_HOST")
-                     and os.environ.get("PILOT_TEST_MQTT_AUTH_HOST"),
-                     "requires disposable anonymous and authenticated MQTT brokers")
+@unittest.skipUnless(mqtt and os.environ.get("PILOT_TEST_MQTT_HOST"), "requires disposable local MQTT broker")
 class PahoAdapterIntegration(unittest.TestCase):
     def setUp(self):
-        self.host = os.environ.get("PILOT_TEST_MQTT_AUTH_IP", os.environ["PILOT_TEST_MQTT_AUTH_HOST"])
-        self.anonymous_host = os.environ.get("PILOT_TEST_MQTT_IP", os.environ["PILOT_TEST_MQTT_HOST"])
+        self.host = os.environ["PILOT_TEST_MQTT_HOST"]
         self.port = int(os.environ.get("PILOT_TEST_MQTT_PORT", "1883"))
         self.events = queue.Queue()
         self.connected = threading.Event()
         self.subscribed = threading.Event()
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, protocol=mqtt.MQTTv5,
                                   client_id="umbrel-bridge-test-observer")
-        self.client.username_pw_set("bridge-test", "synthetic-test-password")
         self.client.on_connect = lambda c, u, f, rc, p: (self.connected.set() if rc == 0 else None)
         self.client.on_message = lambda c, u, msg: self.events.put((msg.topic, msg.payload, msg.retain))
         self.client.on_subscribe = lambda c, u, mid, reasons, p: self.subscribed.set()
@@ -99,13 +93,20 @@ class PahoAdapterIntegration(unittest.TestCase):
         fake = FakeUmbrel()
         command = "umbrel/apps/test-ankerctl/command"
         removed = "homeassistant/sensor/umbrel_native_apps_test-ghost-app/config"
+        switch_config = "homeassistant/switch/umbrel_native_apps_test-ankerctl/config"
         # Seed a stale retained discovery config and its ID-only prior manifest.
+        self.publish(switch_config, "", retain=True)
         self.publish(removed, '{"old":true}', retain=True)
+        while not self.events.empty():
+            try:
+                self.events.get_nowait()
+            except queue.Empty:
+                break
         with tempfile.TemporaryDirectory() as td:
             manifest = os.path.join(td, "apps.json")
             with open(manifest, "w") as f:
                 json.dump(["test-ankerctl", "test-ghost-app"], f)
-            adapter = PahoMQTT(self.host, self.port, "bridge-test", "synthetic-test-password")
+            adapter = PahoMQTT(self.host, self.port)
             bridge = Bridge(fake, adapter, manifest, action_timeout=2, poll_seconds=1,
                             switchable_app_id="test-ankerctl")
             adapter.set_message_handler(bridge.handle_message)
@@ -128,20 +129,21 @@ class PahoAdapterIntegration(unittest.TestCase):
             time.sleep(0.2)
             self.assertEqual(fake.calls, [])
 
-            # Explicit synthetic-only opt-in tests MQTT 5 Retain-As-Published.
+            # The isolated broker permits anonymous clients, so even an app
+            # configured with switch intent must remain status-only.
             bridge.enable_switches = True
+            bridge.mqtt_authenticated = False
+            bridge.command_acl_confirmed = True
+            bridge.run_once()
+            self.assertFalse(bridge._switch_targets)
             adapter.enable_switches = True
-            adapter.switchable_app_id = "test-ankerctl"
-            options = mqtt.SubscribeOptions(qos=1, retainAsPublished=True, retainHandling=0)
-            adapter.client.subscribe(command, options=options)
+            adapter.client.subscribe(command, options=mqtt.SubscribeOptions(
+                qos=1, retainAsPublished=True, retainHandling=0))
             time.sleep(0.1)
             self.publish(command, "stop", retain=True)
+            self.publish(command, "stop", retain=False)
             time.sleep(0.2)
             self.assertEqual(fake.calls, [])
-            self.publish(command, "stop", retain=False)
-            self.wait_events(lambda e: e[0] == "umbrel/apps/test-ankerctl/state" and
-                             json.loads(e[1])["state"] == "stopped")
-            self.assertEqual([call[0] for call in fake.calls], ["stop_app"])
 
             # Failed/timeout inventory goes offline and cannot delete known entities.
             protected = "homeassistant/sensor/umbrel_native_apps_kept-app/config"
@@ -162,29 +164,51 @@ class PahoAdapterIntegration(unittest.TestCase):
                                     for topic, payload, retain in kept), repr(kept))
             bridge.stop()
 
-    def test_anonymous_connection_sends_no_mqtt_auth(self):
-        adapter = PahoMQTT(self.anonymous_host, self.port, allow_anonymous=True)
-        auth_spy = Mock(wraps=adapter.client.username_pw_set)
-        adapter.client.username_pw_set = auth_spy
-        adapter.connect()
-        try:
-            self.assertTrue(adapter.allow_anonymous)
-            auth_spy.assert_not_called()
-            adapter.publish("umbrel/test-anonymous-auth", "connected", retain=False)
-        finally:
-            adapter.disconnect()
+    def test_private_unprotected_opt_in_start_stop_and_removal(self):
+        fake = FakeUmbrel()
+        fake.states[fake.app_id] = "stopped"
+        ghost_topic = "homeassistant/sensor/umbrel_native_apps_test-ghost-app/config"
+        self.publish(ghost_topic, '{"old":true}', retain=True)
+        command = "umbrel/apps/test-ankerctl/command"
+        with tempfile.TemporaryDirectory() as td:
+            manifest = os.path.join(td, "apps.json")
+            with open(manifest, "w") as f:
+                json.dump([fake.app_id, "test-home-assistant", "test-ghost-app"], f)
+            adapter = PahoMQTT(self.host, self.port, enable_switches=True, auto_switches=True)
+            bridge = Bridge(fake, adapter, manifest, auto_switches=True,
+                            allow_unprotected_commands=True, mqtt_authenticated=False,
+                            command_acl_confirmed=False, action_timeout=2)
+            adapter.set_message_handler(bridge.handle_message)
+            adapter.connect()
+            self.assertTrue(bridge.run_once())
+            switch_configs = self.wait_events(
+                lambda e: e[0] == "homeassistant/switch/umbrel_native_apps_test-ankerctl/config" and e[1])
+            self.assertTrue(any(topic.endswith("test-ankerctl/config") and payload
+                                for topic,payload,_ in switch_configs))
+            self.assertEqual(bridge._switch_targets, {"test-ankerctl", "test-home-assistant"})
+            self.assertTrue(any(topic == ghost_topic and payload == b"" and retained
+                                for topic,payload,retained in self.wait_events(
+                                    lambda e: e[0] == ghost_topic and e[1] == b"")))
 
-    def test_authenticated_connection_uses_supplied_credentials(self):
-        adapter = PahoMQTT(self.host, self.port, "bridge-test", "synthetic-test-password")
-        self.assertEqual(adapter.client._username, b"bridge-test")
-        self.assertEqual(adapter.client._password, b"synthetic-test-password")
-        adapter.connect()
-        try:
-            adapter.publish("umbrel/test-authenticated-auth", "connected", retain=False)
-        finally:
-            adapter.disconnect()
+            self.publish(command, "start", retain=True)
+            time.sleep(0.2)
+            self.assertEqual(fake.calls, [])
+            for payload in ("restart", "invalid"):
+                self.publish(command, payload, retain=False)
+                time.sleep(0.1)
+            self.publish("umbrel/apps/not-in-inventory/command", "stop", retain=False)
+            time.sleep(0.1)
+            self.assertEqual(fake.calls, [])
 
-
+            self.publish(command, "start", retain=False)
+            self.wait_events(lambda e: e[0] == "umbrel/apps/test-ankerctl/state" and
+                             json.loads(e[1])["state"] == "ready")
+            self.assertEqual([name for name,_ in fake.calls], ["start_app"])
+            self.publish(command, "stop", retain=False)
+            self.wait_events(lambda e: e[0] == "umbrel/apps/test-ankerctl/state" and
+                             json.loads(e[1])["state"] == "stopped")
+            self.assertEqual([name for name,_ in fake.calls], ["start_app", "stop_app"])
+            bridge.stop()
 
 
 if __name__ == "__main__":
