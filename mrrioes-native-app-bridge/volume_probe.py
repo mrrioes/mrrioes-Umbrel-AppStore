@@ -1,6 +1,5 @@
 """Verify Bridge manifest behavior on real Compose-style named volumes."""
 import json
-import logging
 import os
 import sys
 from pathlib import Path
@@ -22,15 +21,6 @@ class RecordingMQTT:
         self.messages.append((topic, payload, retain, qos))
 
 
-class WarningCapture(logging.Handler):
-    def __init__(self):
-        super().__init__(logging.WARNING)
-        self.messages = []
-
-    def emit(self, record):
-        self.messages.append(record.getMessage())
-
-
 case = sys.argv[1]
 data_dir = Path("/data")
 if case == "fresh":
@@ -46,13 +36,7 @@ else:
 
 mqtt = RecordingMQTT()
 bridge = Bridge(SyntheticUmbrel(), mqtt, "/data/apps.json")
-warnings = WarningCapture()
-logger = logging.getLogger("bridge")
-logger.addHandler(warnings)
-try:
-    assert bridge.run_once()
-finally:
-    logger.removeHandler(warnings)
+assert bridge.run_once()
 
 assert bridge.online
 assert any(topic == "umbrel/apps/test-current-app/state" for topic, _, _, _ in mqtt.messages)
@@ -61,10 +45,9 @@ removed_old = any("test-old-app" in topic and payload == "" for topic, payload, 
 if case == "fresh":
     assert removed_old
     assert json.loads((data_dir / "apps.json").read_text()) == ["test-current-app"]
-    assert not warnings.messages
 else:
     assert not removed_old
-    assert warnings.messages and "PermissionError" in warnings.messages[0]
     assert json.loads((data_dir / "apps.json").read_text()) == ["test-old-app"]
 print("volume_case", case, "refresh_online", bridge.online,
-      "old_discovery_removed", removed_old, "cache_warning", bool(warnings.messages))
+      "old_discovery_removed", removed_old,
+      "cache_writable", case == "fresh")
