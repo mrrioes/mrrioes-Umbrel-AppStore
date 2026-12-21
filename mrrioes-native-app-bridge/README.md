@@ -2,10 +2,13 @@
 
 Version `0.3.0`, app ID `mrrioes-native-app-bridge`. The package lists whole
 native Umbrel apps, not individual Docker containers. Its image is built and
-published by the pinned multi-architecture workflow in this repository. To
-release an update, increment the package version and image tag together, run
-the complete workflow, verify the anonymous image pull, then update the Compose
-image pin in the Store package.
+published by the pinned multi-architecture workflow in this repository. For a
+release, advance `VERSION` in that workflow. The workflow rejects a version
+that is not newer, runs the architecture and integration tests, publishes the
+index, then anonymously verifies it before updating this app's Compose digest,
+manifest version, and release notes. If verification fails, it does not change
+the Store files. An identical version and digest is a no-op. The update job
+uses its short-lived `GITHUB_TOKEN`; it adds no user-managed credential.
 
 ## Read-only default
 
@@ -36,6 +39,32 @@ to `homeassistant/{sensor,switch}/umbrel_native_apps_*/config` and
 whatever Umbrel grants its account, so the local exact-ID allowlist does not
 reduce the token's server-side permissions.
 
+### First setup in status-only mode
+
+Set `UMBREL_MCP_URL` to Umbrel's native MCP `/mcp` endpoint and enter the
+existing MCP token. Set `MQTT_HOST`, `MQTT_PORT` (normally `1883`),
+`MQTT_USERNAME`, and `MQTT_PASSWORD` for the existing broker. The current
+entrypoint requires both MQTT username and password to be nonempty; an
+anonymous broker is not accepted. Keep `ENABLE_SWITCHES=false` and
+`SWITCHABLE_APP_ID` empty. The package itself needs no GitHub or registry token
+at runtime; the two service credentials above are required. No new broker
+account or ACL is created by the app.
+
+### Rollback
+
+Uninstall the app in Umbrel and remove only its discovery device/entities from
+Home Assistant if they remain. The app does not run an uninstall cleanup hook;
+retained Home Assistant config topics under
+`homeassistant/sensor/umbrel_native_apps_<app-id>/config`, retained state under
+`umbrel/apps/<app-id>/state`, and retained `umbrel/availability` can remain in
+the existing broker. Clear only these bridge-owned retained topics if a full
+rollback is wanted. Compose's named `bridge-state` volume can also remain after
+container removal; it contains the cached app inventory only, not service
+credentials. Umbrel's retention/removal behavior for app environment settings
+was not verified, so remove the MCP token and MQTT credentials from those
+settings if they remain. No broker settings or other apps are changed by the
+package.
+
 ## Store match and update limitations
 
 The public root `umbrel-app-store.yml` declares store ID `mrrioes`; therefore
@@ -46,11 +75,10 @@ existing HA-MCP persistent-state pattern.
 
 The current store updater does not manage this self-authored image. The
 dedicated repository workflow builds and tests amd64 and arm64 images, then
-publishes a version tag and a `latest` tag. For an update, increment the
-manifest version and matching Compose image tag, run the workflow, and verify
-the published digest and anonymous architecture pulls before offering the
-updated package. No private-store or local-import path was verified on
-Stephan's Umbrel.
+publishes a version tag and a `latest` tag. After anonymous architecture and
+digest verification, its final job updates only this package's Compose pin,
+manifest version, and release notes. No private-store or local-import path was
+verified on Stephan's Umbrel.
 
 ## Local tests
 

@@ -17,8 +17,12 @@ on:
       - 'mrrioes-native-app-bridge/test-compose.yml'
       - 'mrrioes-native-app-bridge/test-restart.sh'
       - 'mrrioes-native-app-bridge/tests/**'
-      - '.github/workflows/native-app-bridge-image.yml'
   workflow_dispatch:
+    inputs:
+      verify_current_release:
+        description: Verify the current Store release without publishing or writing
+        type: boolean
+        default: false
 
 permissions: {}
 concurrency:
@@ -32,7 +36,7 @@ env:
 
 jobs:
   build-and-test:
-    if: github.repository == 'mrrioes/mrrioes-Umbrel-AppStore' && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    if: github.repository == 'mrrioes/mrrioes-Umbrel-AppStore' && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch' && inputs.verify_current_release != true
     strategy:
       fail-fast: false
       matrix:
@@ -50,6 +54,20 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Require a new Store version before publishing
+        env:
+          VERSION: ${{ env.VERSION }}
+        run: |
+          set -euo pipefail
+          current=$(/usr/bin/python3 -c \
+            'import yaml; print(yaml.safe_load(open("mrrioes-native-app-bridge/umbrel-app.yml"))["version"])')
+          /usr/bin/python3 - "$current" "$VERSION" <<'PY'
+          import sys
+          sys.path.insert(0, "scripts")
+          from native_app_bridge_release import require_new_version
+          require_new_version(sys.argv[1], sys.argv[2])
+          print("new_store_version=ok")
+          PY
       - name: Build the exact source for this native architecture
         env:
           ARCH: ${{ matrix.arch }}
@@ -59,13 +77,12 @@ jobs:
           docker build --platform "linux/$ARCH" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --label "org.opencontainers.image.version=main" \
+            --label "org.opencontainers.image.version=$VERSION" \
             -t "$candidate" "$SOURCE"
           docker run --rm --entrypoint python "$candidate" -c \
             'import bridge, mqtt_adapter, web_ui; print("entrypoint_imports_ok")'
           docker run --rm --entrypoint python -v "$GITHUB_WORKSPACE/$SOURCE:/tests:ro" "$candidate" \
             -m unittest discover -s /tests -v
-          docker tag "$candidate" "$IMAGE:$VERSION"
           docker compose -f "$SOURCE/test-compose.yml" up --abort-on-container-exit \
             --exit-code-from paho-test paho-test
           docker compose -f "$SOURCE/test-compose.yml" down --remove-orphans
@@ -85,12 +102,15 @@ jobs:
 
   publish:
     needs: [build-and-test]
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
       packages: write
     steps:
       - name: Publish the tested amd64 and arm64 image index
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -125,3 +145,86 @@ jobs:
           test "$(docker image inspect -f '{{.Architecture}}' "$IMAGE@$amd_manifest")" = amd64
           test "$(docker image inspect -f '{{.Architecture}}' "$IMAGE@$arm_manifest")" = arm64
           echo "Published digest: $digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+  update-store-release:
+    needs: [publish]
+    if: github.repository == 'mrrioes/mrrioes-Umbrel-AppStore' && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify the published index anonymously
+        env:
+          IMAGE: ${{ env.IMAGE }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          raw=$(docker buildx imagetools inspect "$IMAGE@$DIGEST" --raw)
+          printf '%s' "$raw" | jq -e \
+            '([.manifests[] | select(.platform.os == "linux") | .platform.architecture] | sort) == ["amd64","arm64"]'
+          docker buildx imagetools inspect "$IMAGE@$DIGEST" >/dev/null
+          printf 'release_digest=%s\n' "$DIGEST"
+      - name: Update the one app manifest and image pin
+        env:
+          VERSION: ${{ env.VERSION }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -c 'import yaml'
+          /usr/bin/python3 scripts/native_app_bridge_release.py \
+            --repo "$GITHUB_WORKSPACE" \
+            --version "$VERSION" \
+            --digest "$DIGEST" \
+            --platforms amd64,arm64 \
+            --image-available
+          if git diff --quiet -- \
+            mrrioes-native-app-bridge/umbrel-app.yml \
+            mrrioes-native-app-bridge/docker-compose.yml; then
+            echo 'The verified release is unchanged; no commit needed.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add mrrioes-native-app-bridge/umbrel-app.yml \
+            mrrioes-native-app-bridge/docker-compose.yml
+          git commit -m "Update native app bridge to $VERSION"
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+
+  verify-current-release:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_current_release == true && github.repository == 'mrrioes/mrrioes-Umbrel-AppStore' && github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify the current pinned release and prove updater no-op
+        env:
+          IMAGE: ${{ env.IMAGE }}
+          VERSION: ${{ env.VERSION }}
+        run: |
+          set -euo pipefail
+          digest=$(sed -n 's/.*@\(sha256:[0-9a-f]\{64\}\)$/\1/p' \
+            mrrioes-native-app-bridge/docker-compose.yml)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          raw=$(docker buildx imagetools inspect "$IMAGE@$digest" --raw)
+          printf '%s' "$raw" | jq -e \
+            '([.manifests[] | select(.platform.os == "linux") | .platform.architecture] | sort) == ["amd64","arm64"]'
+          docker buildx imagetools inspect "$IMAGE@$digest" >/dev/null
+          output=$(/usr/bin/python3 scripts/native_app_bridge_release.py \
+            --repo "$GITHUB_WORKSPACE" \
+            --version "$VERSION" \
+            --digest "$digest" \
+            --platforms amd64,arm64 \
+            --image-available)
+          printf '%s\n' "$output"
+          grep -Fx 'release_files_changed=false' <<<"$output"
+          git diff --exit-code -- \
+            mrrioes-native-app-bridge/umbrel-app.yml \
+            mrrioes-native-app-bridge/docker-compose.yml
