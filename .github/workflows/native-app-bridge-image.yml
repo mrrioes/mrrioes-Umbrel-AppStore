@@ -16,6 +16,8 @@ on:
       - 'mrrioes-native-app-bridge/restart_probe.py'
       - 'mrrioes-native-app-bridge/test-compose.yml'
       - 'mrrioes-native-app-bridge/test-restart.sh'
+      - 'mrrioes-native-app-bridge/test-volume.sh'
+      - 'mrrioes-native-app-bridge/volume_probe.py'
       - 'mrrioes-native-app-bridge/tests/**'
   workflow_dispatch:
     inputs:
@@ -31,7 +33,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/mrrioes/umbrel-native-app-bridge
-  VERSION: '0.3.1'
+  VERSION: '0.3.2'
   SOURCE: mrrioes-native-app-bridge
 
 jobs:
@@ -84,6 +86,7 @@ jobs:
             'import bridge, mqtt_adapter, web_ui; print("entrypoint_imports_ok")'
           docker run --rm --entrypoint python -v "$GITHUB_WORKSPACE/$SOURCE:/tests:ro" "$candidate" \
             -m unittest discover -s /tests -v
+          bash "$SOURCE/test-volume.sh"
           docker compose -f "$SOURCE/test-compose.yml" up --abort-on-container-exit \
             --exit-code-from paho-test paho-test
           docker compose -f "$SOURCE/test-compose.yml" down --remove-orphans

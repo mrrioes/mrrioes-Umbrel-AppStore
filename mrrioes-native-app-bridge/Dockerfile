@@ -13,5 +13,6 @@ RUN --mount=type=secret,id=proxy_ca \
       pip install --no-cache-dir --disable-pip-version-check -r requirements.txt; \
     fi
 COPY --chmod=644 pilot.py bridge.py mqtt_adapter.py web_ui.py ./
+RUN mkdir -p /data && chown 1000:1000 /data
 USER 1000:1000
 CMD ["python", "bridge.py"]

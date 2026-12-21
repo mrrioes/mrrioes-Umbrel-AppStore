@@ -6,7 +6,9 @@ not connect to Umbrel or MQTT. MQTT commands are deliberately never retained.
 from __future__ import annotations
 
 import json
+import logging
 import os
+import tempfile
 import threading
 import time
 import urllib.error
@@ -17,6 +19,8 @@ from urllib.parse import urlsplit
 from pilot import (ALLOWLIST, DEVICE_ID, PREFIX, availability_topic,
                    command_to_action, discovery_messages, removal_messages,
                    state_message, validate_inventory)
+
+log = logging.getLogger(__name__)
 
 APP_ID = "mrrioes-ankerctl"                # never broker-configurable
 POLL_SECONDS = 30
@@ -135,6 +139,12 @@ class Bridge:
         os.chmod(temp, 0o600)
         temp.replace(self.manifest_path)
 
+    def _manifest_writable(self):
+        self.manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(prefix=".manifest-write-check-",
+                                         dir=self.manifest_path.parent):
+            pass
+
     def _publish(self, message):
         self.mqtt.publish(message.topic, message.payload, retain=message.retain, qos=message.qos)
 
@@ -166,10 +176,24 @@ class Bridge:
                     status = {"appId": app["id"], "state": app["state"], "progress": 0,
                               "activeOperation": None, "lastOperationFailure": None}
                     self._publish(state_message(app["id"], status))
-            for message in removal_messages(self._previous_ids, apps, inventory_complete=True):
-                self._publish(message)
-            self._write_manifest([app["id"] for app in apps])
-            self._previous_ids = {app["id"] for app in apps}
+            current_ids = {app["id"] for app in apps}
+            cache_ready = True
+            try:
+                self._manifest_writable()
+            except OSError as exc:
+                cache_ready = False
+                log.warning("Manifest cache unavailable (%s); keeping live status and skipping removals",
+                            type(exc).__name__)
+            if cache_ready:
+                for message in removal_messages(self._previous_ids, apps, inventory_complete=True):
+                    self._publish(message)
+                try:
+                    self._write_manifest(sorted(current_ids))
+                except OSError as exc:
+                    log.warning("Manifest cache write failed (%s); keeping live status",
+                                type(exc).__name__)
+                else:
+                    self._previous_ids = current_ids
             self.mqtt.publish(availability_topic(), "online", retain=True, qos=1)
             self.online = True
             return True

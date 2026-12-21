@@ -2,7 +2,8 @@ import json
 import unittest
 
 from pilot import (ALLOWLIST, command_to_action, discovery_messages,
-                   removal_messages, state_message, validate_inventory)
+                   availability_topic, removal_messages, state_message,
+                   validate_inventory)
 from bridge import Bridge
 
 
@@ -64,6 +65,33 @@ class PilotTests(unittest.TestCase):
         gone = removal_messages(old, current, True)
         self.assertEqual(len(gone), 4)
         self.assertTrue(all(m.retain and m.payload == "" for m in gone))
+
+    def test_unwritable_manifest_keeps_live_state_online_and_skips_removals(self):
+        class CacheDeniedBridge(Bridge):
+            def _manifest_writable(self):
+                raise PermissionError("synthetic root-owned volume")
+
+        class FakeUmbrel:
+            def list_apps(self):
+                return [{"id": "test-current-app", "name": "Synthetic current", "state": "ready"}]
+
+        class FakeMQTT:
+            def __init__(self): self.messages = []
+            def publish(self, topic, payload, retain=False, qos=1):
+                self.messages.append((topic, payload, retain, qos))
+
+        mqtt = FakeMQTT()
+        bridge = CacheDeniedBridge(FakeUmbrel(), mqtt, "/synthetic-root-owned/apps.json")
+        bridge._previous_ids = {"test-old-app"}
+        with self.assertLogs("bridge", level="WARNING") as captured:
+            self.assertTrue(bridge.run_once())
+
+        self.assertTrue(bridge.online)
+        self.assertTrue(any(t == "umbrel/apps/test-current-app/state" for t, _, _, _ in mqtt.messages))
+        self.assertEqual([p for t, p, _, _ in mqtt.messages if t == availability_topic()], ["online"])
+        self.assertFalse(any("test-old-app" in t and p == "" for t, p, _, _ in mqtt.messages))
+        self.assertTrue(any("PermissionError" in line and "skipping removals" in line
+                            for line in captured.output))
 
     def test_executable_bridge_entrypoint_with_fake_transports(self):
         class FakeUmbrel:

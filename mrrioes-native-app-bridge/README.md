@@ -75,7 +75,11 @@ The public root `umbrel-app-store.yml` declares store ID `mrrioes`; therefore
 the new folder and app ID use `mrrioes-native-app-bridge`. The manifest provides
 an app tile icon path and metadata. No `APP_DATA_ROOT` host bind is required:
 the ID manifest uses an app-specific Docker named volume, matching the store's
-existing HA-MCP persistent-state pattern.
+existing HA-MCP persistent-state pattern. New volumes inherit UID 1000
+ownership from the image. If an older volume is already root-owned, the bridge
+still publishes valid status and stays online, logs that its inventory cache
+is unavailable, and skips discovery removals until the cache is writable. It
+does not change volume ownership or delete stored data.
 
 The current store updater does not manage this self-authored image. The
 dedicated repository workflow builds and tests amd64 and arm64 images, then
