@@ -1,0 +1,57 @@
+manifestVersion: 1.1
+id: mrrioes-native-app-bridge
+category: automation
+name: Umbrel Native App Bridge
+version: "0.3.0"
+tagline: Show Umbrel app state in Home Assistant
+description: >-
+  Publishes native Umbrel app states to Home Assistant through an existing
+  Mosquitto broker. Only the exact app ID mrrioes-ankerctl is switchable.
+developer: mrrioes
+website: https://umbrel.com
+port: 3000
+path: ""
+releaseNotes: "Read-only default pilot. App switching is disabled unless explicitly enabled in Umbrel settings."
+icon: https://raw.githubusercontent.com/mrrioes/mrrioes-Umbrel-AppStore/main/mrrioes-native-app-bridge/icon.svg
+repo: https://github.com/mrrioes/mrrioes-Umbrel-AppStore
+support: https://github.com/mrrioes/mrrioes-Umbrel-AppStore/issues
+dependencies: []
+gallery: []
+defaultUsername: ''
+defaultPassword: ''
+storage:
+  dataRoot: data
+environment:
+  - name: UMBREL_MCP_TOKEN
+    services: [bridge]
+    default: ''
+    note: Local Umbrel MCP credential. Keep it private; it grants whatever access its Umbrel user has.
+  - name: UMBREL_MCP_URL
+    services: [bridge]
+    default: ''
+    note: This Umbrel MCP server's local /mcp URL. Never enter credentials in the URL.
+  - name: MQTT_HOST
+    services: [bridge]
+    default: ''
+    note: Existing broker DNS name or IP, reachable from this app network.
+  - name: MQTT_PORT
+    services: [bridge]
+    default: '1883'
+    note: Existing MQTT broker port; the bridge does not configure the broker.
+  - name: MQTT_USERNAME
+    services: [bridge]
+    default: ''
+    note: Dedicated MQTT user with ACLs limited to this bridge's Home Assistant discovery and umbrel topics.
+  - name: MQTT_PASSWORD
+    services: [bridge]
+    default: ''
+    note: Stored by Umbrel as an app environment setting; storage encryption is not assumed.
+  - name: ENABLE_SWITCHES
+    services: [bridge]
+    default: 'false'
+    options: ['false', 'true']
+    note: Keep false for read-only discovery. true is effective only when SWITCHABLE_APP_ID is explicitly set to mrrioes-ankerctl.
+  - name: SWITCHABLE_APP_ID
+    services: [bridge]
+    default: ''
+    note: Leave blank for read-only discovery. Only set to mrrioes-ankerctl after a separately authorized switch pilot; all other values fail closed.

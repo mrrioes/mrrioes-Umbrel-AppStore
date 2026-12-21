@@ -49,10 +49,23 @@ adapter.connect()
 assert reconnections.get(timeout=2) == 0
 assert bridge.run_once()
 assert not umbrel.calls
-for retained in (True, False):
-    info = publisher.publish("umbrel/apps/test-ankerctl/command", "stop", qos=1, retain=retained)
-    info.wait_for_publish(2)
-    assert info.is_published()
+
+
+def publish_probe_commands(action):
+    deadline = time.monotonic() + 15
+    while not publisher.is_connected() and time.monotonic() < deadline:
+        time.sleep(0.1)
+    if not publisher.is_connected():
+        raise RuntimeError("Synthetic publisher did not reconnect within 15 seconds")
+    for retained in (True, False):
+        info = publisher.publish("umbrel/apps/test-ankerctl/command", action,
+                                 qos=1, retain=retained)
+        info.wait_for_publish(3)
+        if not info.is_published():
+            raise RuntimeError("Synthetic command publish did not complete")
+
+
+publish_probe_commands("stop")
 print("PROBE_READY", flush=True)
 
 # Stay running so the orchestrating test can restart the disposable broker and
@@ -64,11 +77,7 @@ while True:
         continue
     if reason == 0:
         assert not umbrel.calls
-        for retained in (True, False):
-            info = publisher.publish("umbrel/apps/test-ankerctl/command", "start", qos=1,
-                                     retain=retained)
-            info.wait_for_publish(2)
-            assert info.is_published()
+        publish_probe_commands("start")
         time.sleep(0.2)
         assert not umbrel.calls
         print("RECONNECTED_NO_ACTION", flush=True)

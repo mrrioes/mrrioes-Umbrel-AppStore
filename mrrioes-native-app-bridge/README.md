@@ -1,0 +1,90 @@
+# mrrioes Umbrel native app bridge — Store-Paket
+
+Version `0.3.0`, app ID `mrrioes-native-app-bridge`. The package lists whole
+native Umbrel apps, not individual Docker containers. Its image is built and
+published by the pinned multi-architecture workflow in this repository. To
+release an update, increment the package version and image tag together, run
+the complete workflow, verify the anonymous image pull, then update the Compose
+image pin in the Store package.
+
+## Read-only default
+
+`ENABLE_SWITCHES` defaults to `false` and `SWITCHABLE_APP_ID` defaults blank.
+The generic package therefore has no app switch target preset. In this mode
+the bridge publishes sensors only, does not subscribe to command topics, and
+the handler rejects commands even if called directly. A future operator must
+explicitly set both Umbrel app settings; production startup fails closed unless
+the selected ID is exactly `mrrioes-ankerctl`. It is not broker-configurable.
+Tests use only synthetic IDs. Status always comes from Umbrel readback when a
+switch pilot is enabled. Retained commands are ignored.
+
+The app has an Umbrel `app_proxy` only; Compose declares no host `ports`, host
+network, Docker socket, capabilities, privileged mode, or additional host
+mount. The proxy is configured with `PROXY_AUTH_ADD: "true"` and no auth
+whitelist. The proxied tile is status-only: it has no credential form and no
+configuration POST route. This follows the store's existing HA-MCP pattern of
+local app environment settings. The actual proxy/auth behavior still needs
+confirmation on the target Umbrel.
+
+The MCP token and broker host/port/user/password are entered in Umbrel's app
+settings via the manifest's environment fields. They are passed to the
+container as environment variables; the package makes no claim that Umbrel
+encrypts those settings at rest. The bridge persists only the app-ID manifest
+in its own named Docker volume. Use a dedicated MQTT account with ACLs limited
+to `homeassistant/{sensor,switch}/umbrel_native_apps_*/config` and
+`umbrel/#`; no broker settings are changed. The native MCP token's scope is
+whatever Umbrel grants its account, so the local exact-ID allowlist does not
+reduce the token's server-side permissions.
+
+## Store match and update limitations
+
+The public root `umbrel-app-store.yml` declares store ID `mrrioes`; therefore
+the new folder and app ID use `mrrioes-native-app-bridge`. The manifest provides
+an app tile icon path and metadata. No `APP_DATA_ROOT` host bind is required:
+the ID manifest uses an app-specific Docker named volume, matching the store's
+existing HA-MCP persistent-state pattern.
+
+The current store updater does not manage this self-authored image. The
+dedicated repository workflow builds and tests amd64 and arm64 images, then
+publishes a version tag and a `latest` tag. For an update, increment the
+manifest version and matching Compose image tag, run the workflow, and verify
+the published digest and anonymous architecture pulls before offering the
+updated package. No private-store or local-import path was verified on
+Stephan's Umbrel.
+
+## Local tests
+
+```sh
+python -m unittest -v
+docker compose -f test-compose.yml up --abort-on-container-exit --exit-code-from paho-test paho-test
+docker compose -f test-compose.yml down --remove-orphans
+./test-restart.sh
+```
+
+The disposable Paho/Mosquitto test network is Docker-internal and uses no host
+port or production credential. Tests verify default read-only discovery,
+command rejection, opt-in switch command flow, real status readback, retained
+command rejection, offline availability, and no deletion after simulated
+authentication/timeout failures. The Umbrel MCP URL is entered in Umbrel app
+settings, constrained to an HTTP(S) `/mcp` endpoint without embedded
+credentials, query or fragment; redirects are rejected. No private host
+address is in the public source. Do not use the integration-test broker for
+production.
+
+The separate `restart-probe` service uses only synthetic app IDs and a
+disposable internal broker. It is intended to be orchestrated by starting the
+probe, restarting only the temporary broker container, then restarting only
+the temporary probe container. `PROBE_READY`, `RECONNECTED_NO_ACTION`, a
+second `PROBE_READY`, and absence of `UNEXPECTED_ACTION` are the expected
+observations. This does not emulate an Umbrel manager or a host/daemon reboot.
+
+## Sources read
+
+- Store root metadata and package/update conventions: `umbrel-app-store.yml`,
+  `mrrioes-ha-mcp`, Wyoming background services and
+  `.github/workflows/store-updates.yml` in the public store's `main` branch.
+- Existing app settings example: the store's HA-MCP manifest/README uses
+  Umbrel environment fields for local configuration and has an authenticated
+  `app_proxy` with no whitelist.
+- Existing state persistence example: HA-MCP uses a named Docker volume.
+- Umbrel installation and live switching are not part of this package release.
