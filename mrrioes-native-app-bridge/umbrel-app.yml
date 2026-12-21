@@ -2,7 +2,7 @@ manifestVersion: 1.1
 id: mrrioes-native-app-bridge
 category: automation
 name: Umbrel Native App Bridge
-version: "0.3.1"
+version: "0.3.2"
 tagline: Show Umbrel app state in Home Assistant
 description: >-
   Publishes native Umbrel app states to Home Assistant through an existing
@@ -11,7 +11,7 @@ developer: mrrioes
 website: https://umbrel.com
 port: 3000
 path: ""
-releaseNotes: "Verified multi-architecture image release 0.3.1."
+releaseNotes: "Verified multi-architecture image release 0.3.2."
 icon: https://raw.githubusercontent.com/mrrioes/mrrioes-Umbrel-AppStore/main/mrrioes-native-app-bridge/icon.svg
 repo: https://github.com/mrrioes/mrrioes-Umbrel-AppStore
 support: https://github.com/mrrioes/mrrioes-Umbrel-AppStore/issues
