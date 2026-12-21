@@ -8,7 +8,7 @@ services:
       PROXY_AUTH_ADD: "true"
 
   bridge:
-    image: ghcr.io/mrrioes/umbrel-native-app-bridge:0.3.0@sha256:52991bc3102b4a62062cbd77a2e1abc3069fa9393114cc64e9d9fcd844f91e23
+    image: ghcr.io/mrrioes/umbrel-native-app-bridge:0.3.1@sha256:9f58d461abbcfa2cdb4b38ea351ddca403b3b49b114c855068dbdcf814dbb17d
     init: true
     restart: unless-stopped
     stop_grace_period: 30s
