@@ -82,5 +82,11 @@
   "mrrioes-ytmusic": {
     "upstream": "sproft/ytmusic-free-provider",
     "channel": "ytmusic-provider-release"
+  },
+  "mrrioes-native-app-bridge": {
+    "upstream": "mrrioes/mrrioes-Umbrel-AppStore",
+    "image": "ghcr.io/mrrioes/umbrel-native-app-bridge",
+    "channel": "managed-native-app-bridge",
+    "services": ["bridge"]
   }
 }

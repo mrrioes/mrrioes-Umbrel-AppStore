@@ -42,7 +42,28 @@ anzeigen. Die Installation erfolgt weiterhin in Umbrel.
 
 `scripts/store-updates.json` definiert je Paket das offizielle GitHub-Projekt,
 das Registry-Image, den Release-Kanal und die gemeinsam zu aktualisierenden
-Dienste. Neue App-Ordner ohne Richtlinie erzeugen eine Warnung. HA-MCP folgt
+Dienstnamen. Jeder App-Ordner mit `umbrel-app.yml` wird automatisch erkannt
+und seine Compose-Datei geprüft. Fehlt eine geprüfte Update-Richtlinie, nennt
+der Verify-Lauf die App als Workflow-Warnung und in der Job-Zusammenfassung;
+das Paket wird bis zur Prüfung von Manifest, Compose-Images und Upstream nicht
+automatisch aktualisiert. Andere geprüfte Apps werden weiter berücksichtigt.
+Für neue Pakete kann die geprüfte Richtlinie als `store-update.json` direkt
+im App-Ordner liegen; sie hat dasselbe Objektformat wie ein einzelner Eintrag
+in `scripts/store-updates.json` (ohne den äußeren App-ID-Schlüssel). Dieselbe
+App darf nicht gleichzeitig in beiden Quellen stehen. Der netzwerkfreie Check
+`python3 scripts/store_updates.py --check-coverage` läuft bei Pull Requests und
+Pushes auf `main` und schlägt bei fehlender, doppelter oder ungültiger
+Richtlinie fehl; er veröffentlicht nichts. Die reguläre Store-Prüfung meldet
+fehlende Richtlinien weiterhin und prüft andere Pakete weiter.
+Die Native App Bridge wird durch ihren eigenen Build- und Release-Workflow
+versorgt; die wöchentliche Prüfung validiert ihren gepinnten Store-Eintrag,
+veröffentlicht aber keine eigenen Bridge-Images. Für eine neue Bridge-Version
+muss `VERSION` im Bridge-Workflow vor einem Release über der bestehenden
+Store-Version liegen. Der Workflow baut und testet beide Architekturen,
+veröffentlicht das Image und aktualisiert anschließend Manifest und Pin. Ein
+Quellcode-Push ohne erhöhte Version schlägt beim Release-Check fehl; nur
+Änderungen an den im Workflow aufgeführten Pfaden starten ihn automatisch.
+HA-MCP folgt
 stabilen Upstream-Releases ohne feste Versionsobergrenze. Vor der Installation
 die Home-Assistant-Anforderung in den Release-Hinweisen prüfen. HA-MCP 9.4.0
 setzt Home Assistant 2026.12 voraus. Für 9.5.0 gibt Upstream im Add-on-Manifest

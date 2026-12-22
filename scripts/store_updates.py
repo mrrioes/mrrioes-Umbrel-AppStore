@@ -2,6 +2,7 @@
 from base64 import b64decode
 from functools import cache
 import hashlib
+import argparse
 import json
 import os
 from pathlib import Path
@@ -27,6 +28,102 @@ PREFIX = "org.opencontainers.image."
 
 API_TOKEN = "STORE_GITHUB_API_TOKEN"
 MAX_RATE_LIMIT_WAIT = 75
+
+
+def unique_json_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def read_policy_json(path):
+    return json.loads(path.read_text(), object_pairs_hook=unique_json_pairs)
+
+
+def load_policies(packages):
+    """Merge reviewed Store policies without silently overriding either source."""
+    policies = read_policy_json(Path("scripts/store-updates.json"))
+    if not isinstance(policies, dict):
+        raise ValueError("Central update policies must be an object")
+    by_name = {package.name: package for package in packages}
+    local_paths = sorted(Path(".").glob("*/store-update.json"))
+    for path in local_paths:
+        name = path.parent.name
+        if name not in by_name:
+            raise ValueError(f"Local policy has no Store manifest: {name}")
+        if name in policies:
+            raise ValueError(f"Duplicate central and local update policy: {name}")
+        policies[name] = read_policy_json(path)
+    for name, policy in policies.items():
+        if name not in by_name:
+            raise ValueError(f"Update policy has no Store manifest: {name}")
+        check_policy(by_name[name], policy)
+    return policies
+
+
+def check_policy(package, policy):
+    """Check reviewed policy and existing pins locally, without registry access."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", package.name):
+        raise ValueError("Invalid Store package directory name")
+    manifest = yaml.safe_load((package / "umbrel-app.yml").read_text())
+    if not isinstance(manifest, dict) or manifest.get("id") != package.name:
+        raise ValueError(f"Store manifest ID does not match package: {package.name}")
+    if not isinstance(policy, dict):
+        raise ValueError(f"Invalid update policy: {package.name}")
+    channel, upstream = policy.get("channel"), policy.get("upstream")
+    channels = {"", "v", "v.", "screens-v", "rolling", "watch-latest",
+                "official-caddy-alpine", "managed-hyperhdr",
+                "managed-native-app-bridge", "ytmusic-provider-release"}
+    if channel not in channels or not isinstance(upstream, str) or not re.fullmatch(
+            r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", upstream):
+        raise ValueError(f"Invalid update source or channel: {package.name}")
+    if channel == "ytmusic-provider-release":
+        if package.name != "mrrioes-ytmusic" or policy != {
+            "upstream": "sproft/ytmusic-free-provider", "channel": channel
+        }:
+            raise ValueError("Unexpected YouTube Music provider policy")
+        return
+    image, names = policy.get("image"), policy.get("services")
+    if (not isinstance(image, str) or not re.fullmatch(r"(?:ghcr\.io|docker\.io)/[a-z0-9._/-]+", image)
+            or not isinstance(names, list) or not names
+            or any(not isinstance(name, str) or not name for name in names)
+            or len(names) != len(set(names))):
+        raise ValueError(f"Invalid image or services in update policy: {package.name}")
+    compose = yaml.safe_load((package / "docker-compose.yml").read_text())
+    services = compose.get("services", {}) if isinstance(compose, dict) else {}
+    coupled = {name for name, service in services.items()
+               if isinstance(service, dict) and isinstance(service.get("image"), str)
+               and service["image"].startswith(image + ":")}
+    if coupled != set(names):
+        raise ValueError(f"Unexpected coupled services: {package.name}")
+    pins = {services[name]["image"] for name in coupled}
+    valid_tag = rf"{VERSION}-alpine" if channel == "official-caddy-alpine" else rf"(?:latest|{VERSION})"
+    if len(pins) != 1 or not re.fullmatch(rf"{re.escape(image)}:{valid_tag}@{DIGEST}", next(iter(pins))):
+        raise ValueError(f"Current image is not pinned consistently: {package.name}")
+    if channel == "managed-native-app-bridge":
+        if (package.name != "mrrioes-native-app-bridge" or upstream != "mrrioes/mrrioes-Umbrel-AppStore"
+                or image != "ghcr.io/mrrioes/umbrel-native-app-bridge" or names != ["bridge"]
+                or not next(iter(pins)).startswith(f"{image}:{manifest['version']}@")):
+            raise ValueError("Unexpected native app bridge policy")
+        workflow = yaml.load(Path(".github/workflows/native-app-bridge-image.yml").read_text(),
+                             Loader=yaml.BaseLoader)
+        jobs = workflow.get("jobs", {})
+        push = workflow.get("on", {}).get("push", {})
+        release = jobs.get("update-store-release", {})
+        release_steps = "\n".join(step.get("run", "") for step in release.get("steps", []))
+        if (workflow.get("env", {}).get("IMAGE") != image
+                or workflow.get("env", {}).get("SOURCE") != package.name
+                or not {"build-and-test", "publish", "update-store-release"} <= jobs.keys()
+                or "main" not in push.get("branches", [])
+                or "mrrioes-native-app-bridge/Dockerfile" not in push.get("paths", [])
+                or "publish" not in release.get("needs", [])
+                or "scripts/native_app_bridge_release.py" not in release_steps
+                or "git push" not in release_steps
+                or version(workflow.get("env", {}).get("VERSION", "")) < version(manifest["version"])):
+            raise ValueError("Native bridge release workflow is missing or inconsistent")
 
 
 class NoRedirects(HTTPRedirectHandler):
@@ -219,6 +316,14 @@ def caddy_platforms(index, tag, revision, directory):
 def candidate(policy, current):
     upstream, image, channel = (policy[key] for key in ("upstream", "image", "channel"))
     tag, old_digest = current.split("@")
+    if channel == "managed-native-app-bridge":
+        if ((upstream, image) != ("mrrioes/mrrioes-Umbrel-AppStore",
+                                 "ghcr.io/mrrioes/umbrel-native-app-bridge")
+                or not re.fullmatch(VERSION, tag)):
+            raise ValueError("Unexpected native app bridge image source or version")
+        # Its own workflow verifies and publishes the Store image; never
+        # infer releases for this self-built image from the Store repository.
+        return None
     if channel == "official-caddy-alpine":
         if (upstream, image) != ("docker-library/official-images", "docker.io/library/caddy"):
             raise ValueError("Unexpected Caddy official image source")
@@ -313,6 +418,11 @@ def update(package, policy):
     valid_tag = rf"{VERSION}-alpine" if policy.get("channel") == "official-caddy-alpine" else rf"(?:latest|{VERSION})"
     if not re.fullmatch(rf"{valid_tag}@{DIGEST}", current):
         raise ValueError("Current image is not pinned")
+    if policy.get("channel") == "managed-native-app-bridge":
+        if (package.name != "mrrioes-native-app-bridge"
+                or set(policy["services"]) != {"bridge"}
+                or current.split("@", 1)[0] != manifest["version"]):
+            raise ValueError("Unexpected native app bridge package or version")
     result = candidate(policy, current)
     if result is None:
         return
@@ -338,6 +448,9 @@ def update(package, policy):
 
 
 def validate(package):
+    manifest = yaml.safe_load((package / "umbrel-app.yml").read_text())
+    if not isinstance(manifest, dict) or manifest.get("id") != package.name:
+        raise ValueError(f"Store manifest ID does not match package: {package.name}")
     with TemporaryDirectory() as tmp:
         if package.name == "mrrioes-tessera":
             # Umbrel's exports.sh creates this file at runtime. Simulate its
@@ -356,13 +469,33 @@ def validate(package):
 
 
 def main():
-    policies = json.loads(Path("scripts/store-updates.json").read_text())
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check-coverage", action="store_true",
+                        help="Check all Store apps have valid update policies without network access")
+    args = parser.parse_args()
     packages = {p.parent for p in Path(".").glob("*/umbrel-app.yml")}
-    missing = {package.name for package in packages} - policies.keys()
-    if missing:
-        raise ValueError(f"Store package lacks an upstream update policy: {', '.join(sorted(missing))}")
+    policies = load_policies(packages)
+    missing = sorted({package.name for package in packages} - policies.keys())
+    if args.check_coverage:
+        if missing:
+            raise SystemExit("Store packages without reviewed update policy: " + ", ".join(missing))
+        print(f"Update policy coverage OK: {len(packages)} Store packages")
+        return
+    for name in missing:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):
+            raise ValueError("Invalid Store package directory name")
+        print(f"::warning title=Update policy required::{name}: No approved update policy; "
+              "inspect its manifest and Compose images, then add a reviewed policy. "
+              "This app is validated but will not be updated automatically.")
+    if missing and os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+            print("### Store apps requiring an update policy\n", file=summary)
+            for name in missing:
+                print(f"- `{name}`: review manifest and Compose images; no automatic updates.",
+                      file=summary)
     for package in sorted(packages):
-        update(package, policies[package.name])
+        if package.name in policies:
+            update(package, policies[package.name])
         validate(package)
     run("git", "diff", "--check")
     diff = run("git", "diff", "--binary", "HEAD")
