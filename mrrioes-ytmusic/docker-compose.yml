@@ -21,8 +21,8 @@ services:
     restart: unless-stopped
     command: ["python", "-IB", "/opt/worker.py"]
     environment:
-      YTMUSIC_BUNDLED_TAG: 'v1.3.0'
-      YTMUSIC_BUNDLED_COMMIT: '499f089139418827c28f0ebf7d4dbedc55ec728b'
+      YTMUSIC_BUNDLED_TAG: 'v1.6.0'
+      YTMUSIC_BUNDLED_COMMIT: '3d03b907815c1c7d7a9af5eb132679d57caa27c6'
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
