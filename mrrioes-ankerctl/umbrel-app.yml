@@ -4,7 +4,7 @@ name: Ankerctl NG
 tagline: Lokales Dashboard für AnkerMake-Drucker
 icon: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRSirOWo3ZFaip7OcyCgoZUkkXT9RN1MSuWug&s'
 category: utilities
-version: '0.1.9'
+version: '0.1.10'
 port: 18470
 description: "Ankerctl NG für AnkerMake M5 und M5C mit optionaler Kamera-Bridge zu MQTT."
 developer: Fabian Ringel
